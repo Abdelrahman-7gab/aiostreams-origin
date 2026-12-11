@@ -611,7 +611,7 @@ void aio_item_free(AioItem *it)
                   &it->season_id, &it->overview, &it->official_rating, &it->premiere_date, &it->genres,
                   &it->tag_primary, &it->tag_thumb, &it->tag_logo, &it->tag_backdrop, &it->series_primary_tag,
                   &it->parent_backdrop_id, &it->parent_backdrop_tag, &it->parent_thumb_id, &it->parent_thumb_tag,
-                  &it->last_played};
+                  &it->last_played, &it->role, &it->end_date};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++) free(*f[i]);
     memset(it, 0, sizeof *it);
 }
@@ -684,6 +684,9 @@ static void parse_item(const cJSON *o, AioItem *it)
     const char *show = jstr(ext, "showWatchedAt"); /* queries.ts watchedAt() */
     it->watched_at = iso_time(show ? show : it->last_played);
     it->aired_at = iso_time(it->premiere_date);
+    it->end_date = sdup(jstr(o, "EndDate"));
+    it->role = sdup(jstr(o, "Role"));
+    if (!it->tag_primary) it->tag_primary = sdup(jstr(o, "PrimaryImageTag")); /* (People entries) */
 
     const cJSON *genres = cJSON_GetObjectItemCaseSensitive(o, "Genres"), *g;
     size_t len = 0;
@@ -890,15 +893,56 @@ int aio_next_up(const AioSession *s, AioItemList *out, AioErr *e)
     return get_list(s, &q, out, e);
 }
 
-int aio_search(const AioSession *s, const char *term, AioItemList *out, AioErr *e)
+int aio_search(const AioSession *s, const char *term, const char *types, AioItemList *out, AioErr *e)
 {
     Q q;
     items_path(&q, s, "/Items");
     q_add(&q, "SearchTerm", term);
     q_add(&q, "Recursive", "true");
-    q_add(&q, "IncludeItemTypes", "Movie,Series");
+    q_add(&q, "IncludeItemTypes", types ? types : "Movie,Series");
     q_add(&q, "Limit", "48");
     return get_list(s, &q, out, e);
+}
+
+int aio_query(const AioSession *s, const AioQuery *a, AioItemList *out, AioErr *e)
+{
+    Q q;
+    items_path(&q, s, "/Items");
+    q_add(&q, "ParentId", a->parent_id);
+    q_add(&q, "PersonIds", a->person_id);
+    q_add(&q, "IncludeItemTypes", a->types ? a->types : "Movie,Series");
+    q_add(&q, "GenreIds", a->genre_id);
+    q_add(&q, "Filters", a->filters);
+    q_add(&q, "SortBy", a->sort_by);
+    q_add(&q, "SortOrder", a->sort_order);
+    q_add(&q, "Recursive", "true");
+    q_int(&q, "StartIndex", a->start);
+    q_int(&q, "Limit", a->limit > 0 ? a->limit : 60);
+    q_add(&q, "EnableTotalRecordCount", "true");
+    return get_list(s, &q, out, e);
+}
+
+int aio_segments(const AioSession *s, const char *item_id, AioSegment **out, int *count, AioErr *e)
+{
+    Q q;
+    char b[256];
+    cJSON *j, *v;
+    *out = NULL;
+    *count = 0;
+    q_path(&q, "/MediaSegments/%s", seg(item_id, b, sizeof b));
+    int rc = call_q(s, "GET", &q, NULL, &j, e);
+    if (rc) return rc;
+    const cJSON *arr = cJSON_GetObjectItemCaseSensitive(j, "Items");
+    *out = calloc((size_t)cJSON_GetArraySize(arr) + 1, sizeof **out);
+    cJSON_ArrayForEach(v, arr) { /* segments.ts segmentsOf(): kept when they end after they start */
+        AioSegment *g = &(*out)[*count];
+        copy(g->type, sizeof g->type, jstr(v, "Type"));
+        g->start_ms = (long long)jnum(v, "StartTicks", 0) / AIO_TICKS_PER_MS;
+        g->end_ms = (long long)jnum(v, "EndTicks", 0) / AIO_TICKS_PER_MS;
+        if (g->type[0] && g->end_ms > g->start_ms) (*count)++;
+    }
+    cJSON_Delete(j);
+    return AIO_OK;
 }
 
 int aio_favourites(const AioSession *s, int start, int limit, AioItemList *out, AioErr *e)
@@ -937,21 +981,37 @@ static int first_of(AioItemList *l, AioItem *out, int *found)
     return AIO_OK;
 }
 
-int aio_item(const AioSession *s, const char *id, AioItem *out, AioErr *e)
+int aio_item_people(const AioSession *s, const char *id, AioItem *out, AioItemList *people, AioErr *e)
 {
     Q q;
-    AioItemList l;
+    cJSON *j, *p;
     memset(out, 0, sizeof *out);
+    if (people) memset(people, 0, sizeof *people);
     items_path(&q, s, "/Items");
     q_add(&q, "Ids", id);
     q_add(&q, "Fields", "Genres,Overview,People,ProviderIds,RemoteTrailers,Studios,Taglines,PrimaryImageAspectRatio");
-    int rc = get_list(s, &q, &l, e);
+    int rc = call_q(s, "GET", &q, NULL, &j, e);
     if (rc) return rc;
-    int found;
-    first_of(&l, out, &found);
-    if (!found) { seterr(e, 404, "This item was not found"); return AIO_ERR_HTTP; }
+    const cJSON *first = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(j, "Items"), 0);
+    if (!first || !jstr(first, "Id")) { cJSON_Delete(j); seterr(e, 404, "This item was not found"); return AIO_ERR_HTTP; }
+    parse_item(first, out);
+    const cJSON *arr = cJSON_GetObjectItemCaseSensitive(first, "People");
+    if (people && cJSON_GetArraySize(arr)) {
+        people->items = calloc((size_t)cJSON_GetArraySize(arr), sizeof *people->items);
+        cJSON_ArrayForEach(p, arr) {
+            if (!jstr(p, "Id") || !jstr(p, "Name")) continue;
+            AioItem *it = &people->items[people->count++];
+            parse_item(p, it); /* Id, Name, Role, PrimaryImageTag; Type is the person's job */
+            if (!it->role || !*it->role) { free(it->role); it->role = it->type; it->type = NULL; } else { free(it->type); it->type = NULL; }
+            it->type = strdup("Person");
+        }
+        people->total = people->count;
+    }
+    cJSON_Delete(j);
     return AIO_OK;
 }
+
+int aio_item(const AioSession *s, const char *id, AioItem *out, AioErr *e) { return aio_item_people(s, id, out, NULL, e); }
 
 int aio_seasons(const AioSession *s, const char *series_id, AioItemList *out, AioErr *e)
 {

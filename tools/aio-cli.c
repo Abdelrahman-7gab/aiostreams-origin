@@ -344,7 +344,7 @@ static int selftest(void)
     aio_item_free(&next);
     aio_items_free(&page);
     aio_items_free(&l);
-    assert(aio_search(&s, "the wire", &l, &e) == 0 && strstr(last_url, "SearchTerm=the%20wire"));
+    assert(aio_search(&s, "the wire", NULL, &l, &e) == 0 && strstr(last_url, "SearchTerm=the%20wire"));
     aio_items_free(&l);
     /* Continue Watching: e6 drops (its show is in Resume); x2 (show watched 11-15, aired 11-20) sorts between */
     assert(aio_continue_watching(&s, &l, &e) == 0 && l.count == 3);

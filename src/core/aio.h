@@ -106,6 +106,8 @@ typedef struct {
     long long watched_at;               /* epoch s: aiostreams.showWatchedAt, else LastPlayedDate; 0 unknown */
     long long aired_at;                 /* epoch s: PremiereDate; 0 unknown */
     int user_rating;                    /* UserData.Rating 0-10, -1 none */
+    char *role;                         /* a person in a title's People: Role ("Mara Voss"), else Type ("Director") */
+    char *end_date;                     /* EndDate (a person: died) */
 } AioItem;
 typedef struct { AioItem *items; int count; int total; } AioItemList;
 void aio_item_free(AioItem *it);
@@ -126,11 +128,17 @@ int aio_similar(const AioSession *s, const char *id, AioItemList *out, AioErr *e
 /* types: "Movie,Series", "Movie" or "Series" */
 int aio_person_items(const AioSession *s, const char *person_id, const char *types, int start, int limit,
                      AioItemList *out, AioErr *e);
-int aio_search(const AioSession *s, const char *term, AioItemList *out, AioErr *e); /* Movie,Series; term >= 2 chars */
+/* types: "Movie,Series" (NULL), "Person", ...; term >= 2 chars; Limit 48 (search/page.tsx useSearch) */
+int aio_search(const AioSession *s, const char *term, const char *types, AioItemList *out, AioErr *e);
+/* The /Items query Discover, Favourites and Person pages page through. NULL / 0 leaves a parameter out. */
+typedef struct { const char *parent_id, *types, *genre_id, *filters, *sort_by, *sort_order, *person_id; int start, limit; } AioQuery;
+int aio_query(const AioSession *s, const AioQuery *q, AioItemList *out, AioErr *e);
 int aio_favourites(const AioSession *s, int start, int limit, AioItemList *out, AioErr *e);
 int aio_history(const AioSession *s, int start, int limit, AioItemList *out, AioErr *e); /* played, newest first */
 /* Detail by id (via /Items?Ids=, which unlike /Items/{id} does not make the server run its addons). */
 int aio_item(const AioSession *s, const char *id, AioItem *out, AioErr *e);
+/* The same, with its People (cast and crew, as items: id, name, role, type "Person", tag_primary = the photo). */
+int aio_item_people(const AioSession *s, const char *id, AioItem *out, AioItemList *people, AioErr *e);
 int aio_seasons(const AioSession *s, const char *series_id, AioItemList *out, AioErr *e);
 int aio_episodes(const AioSession *s, const char *series_id, const char *season_id, AioItemList *out, AioErr *e);
 /* The episode a show continues with; *found = 0 when none. */
@@ -177,6 +185,10 @@ int aio_stream_detail(const AioSession *s, const char *item_id, const char *sour
 int aio_play_url(const AioSession *s, const char *item_id, const AioSource *src, char *out, size_t n);
 void aio_remember_version(AioSession *s, const char *item_id, const AioSource *src);
 int  aio_find_version(const AioSession *s, const char *item_id, const AioStreams *st); /* index or -1 */
+
+/* Intro, recap and credits times (GET /MediaSegments/{id}); type: Intro, Recap, Outro, Preview, Commercial. */
+typedef struct { char type[16]; long long start_ms, end_ms; } AioSegment;
+int aio_segments(const AioSession *s, const char *item_id, AioSegment **out, int *count, AioErr *e); /* free(*out) */
 
 /* ---- images ---- */
 /* type: Primary, Backdrop, Thumb, Logo. max_width is rounded up to the web app's steps (120 ... 3840) so the

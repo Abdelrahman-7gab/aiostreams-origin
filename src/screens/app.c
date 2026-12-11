@@ -15,20 +15,97 @@ static void data_path(char *out, size_t n, const char *name) {
   const char *m = getenv("AIO_MOCK"); /* the mock server's sign-in never replaces a real one */
   snprintf(out, n, "%s/%s%s.json", plat_data_dir(), name, m && atoi(m) > 0 ? "-mock" : "");
 }
+/* S: the server's settings document, a copy on the TV (settings.json: {"prefs":{key:value}}) */
+static AioPair *SP; static int nSP, spRead; /* spRead: the server's document was read (sending it back is safe) */
+static AioPair *DP; static int nDP; /* D */
+static PlayerSettings PS;
+static int choice(const char *v, const char *const *names, int dflt) { for (int i = 0; v && names[i]; i++) if (!strcmp(v, names[i])) return i; return dflt; }
+static unsigned hex(const char *v, unsigned dflt) { return v && v[0] == '#' && strlen(v) == 7 ? (unsigned)strtoul(v + 1, NULL, 16) : dflt; }
+static int dint(const char *k, int dflt) { const char *v = dset_get(k, NULL); return v && *v ? atoi(v) : dflt; }
+static void sp_apply(void) {
+  static const char *const prompts[] = { "credits", "end", "off", NULL }, *const segs[] = { "ask", "skip", "none", NULL },
+    *const segKeys[] = { "segmentIntro", "segmentRecap", "segmentOutro", "segmentPreview", "segmentCommercial" },
+    *const sizes[] = { "tiny", "small", "normal", "large", "huge", NULL }, *const outlines[] = { "none", "thin", "normal", "thick", NULL },
+    *const fits[] = { "fit", "crop", "stretch", NULL };
+  static const float scale[] = { 0.65f, 0.8f, 1, 1.25f, 1.5f };
+  PlayerSettings p = { 0 };
+  p.autoplay_first = sset_flag("autoPlayFirst", 0); p.preload_versions = sset_flag("preloadVersions", 0);
+  p.next_prompt = choice(sset_get("nextPrompt", NULL), prompts, 0); p.next_lead_s = sset_int("nextLead", 30); p.next_countdown_s = sset_int("nextCountdown", 15);
+  p.next_fallback_first = sset_flag("nextFallbackFirst", 1); p.still_watching = sset_int("stillWatching", 3);
+  p.skip_fillers = sset_flag("skipFillers", 1); p.skip_recaps = sset_flag("skipRecaps", 1); p.chapter_skips = sset_flag("chapterSkips", 1);
+  for (int i = 0; i < SEG_N; i++) p.segment[i] = choice(sset_get(segKeys[i], NULL), segs, SEG_ASK);
+  p.try_next_version = dint("tryNextVersion", 1); p.versions_at_once = dint("versionsAtOnce", 1); p.start_next_after_s = dint("startNextAfter", 4);
+  p.wait_chosen_s = dint("waitChosen", 2); p.back_minimises = !strcmp(dset_get("playerBack", "stop"), "minimise"); p.skip_s = dint("seekStep", 10);
+  p.held_rate = (float)atof(dset_get("holdRate", "2")); p.show_clock = dint("clock", 1); p.seek_previews = dint("thumbnails", 1);
+  p.video_fit = choice(dset_get("videoFit", NULL), fits, FIT_FIT); p.play_usenet = dint("playUsenet", 1);
+  p.sub_scale = scale[choice(sset_get("subtitleSize", NULL), sizes, 2)]; p.sub_outline_px = choice(sset_get("subtitleOutline", NULL), outlines, 2);
+  snprintf(p.sub_font, sizeof p.sub_font, "%s", sset_get("subtitleFont", "default"));
+  p.sub_color = hex(sset_get("subtitleColor", NULL), 0xffffff); p.sub_outline_color = hex(sset_get("subtitleOutlineColor", NULL), 0);
+  p.sub_bg_color = hex(sset_get("subtitleBackgroundColor", NULL), 0); p.sub_bg_opacity = sset_int("subtitleBackgroundOpacity", 0);
+  p.sub_bold = sset_flag("subtitleBold", 0); p.sub_shadow = sset_flag("subtitleShadow", 0); p.sub_override_styled = sset_flag("subtitleOverrideStyled", 0);
+  p.sub_position = sset_int("subtitlePosition", 0); if (p.sub_position < -3) p.sub_position = -3; if (p.sub_position > 30) p.sub_position = 30;
+  p.sub_hdr_brightness = dint("hdrBrightness", 80);
+  PS = p; SET.autoplay_first = p.autoplay_first;
+}
+const PlayerSettings *player_settings(void) { return &PS; }
+const char *dset_get(const char *key, const char *dflt) { for (int i = 0; i < nDP; i++) if (!strcmp(DP[i].key, key)) return DP[i].value; return dflt; }
+static void pairs_put(AioPair **pp, int *n, const char *key, const char *value, const char *dflt) {
+  AioPair *p = *pp; int at = -1; for (int i = 0; i < *n; i++) if (!strcmp(p[i].key, key)) at = i;
+  int drop = !value || (dflt && !strcmp(value, dflt));
+  if (at >= 0) { free(p[at].value); if (drop) { free(p[at].key); p[at] = p[--*n]; } else p[at].value = strdup(value); }
+  else if (!drop) { p = realloc(p, (size_t)(*n + 2) * sizeof *p); p[*n].key = strdup(key); p[*n].value = strdup(value); ++*n; *pp = p; }
+}
+void dset_set(const char *key, const char *value, const char *dflt) { pairs_put(&DP, &nDP, key, value, dflt); sp_apply(); app_save_settings(); }
+const char *sset_get(const char *key, const char *dflt) { for (int i = 0; i < nSP; i++) if (!strcmp(SP[i].key, key)) return SP[i].value; return dflt; }
+int sset_flag(const char *key, int dflt) { const char *v = sset_get(key, NULL); return v ? !strcmp(v, "1") || !strcmp(v, "true") : dflt; }
+int sset_int(const char *key, int dflt) { const char *v = sset_get(key, NULL); return v && *v ? atoi(v) : dflt; }
 void app_load(void) {
   char p[1200]; data_path(p, sizeof p, "session");
   aio_session_init(&S); aio_load(&S, p);
   data_path(p, sizeof p, "settings");
-  FILE *f = fopen(p, "rb"); char b[4096]; size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0; if (f) fclose(f); b[n] = 0;
-  cJSON *j = n ? cJSON_Parse(b) : NULL;
-  SET.autoplay_first = cJSON_IsTrue(cJSON_GetObjectItem(j, "autoPlayFirst"));
-  cJSON_Delete(j);
+  FILE *f = fopen(p, "rb"); char b[16384]; size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0; if (f) fclose(f); b[n] = 0;
+  cJSON *j = n ? cJSON_Parse(b) : NULL, *v; aio_pairs_free(SP, nSP); SP = NULL; nSP = 0;
+  const cJSON *pr = cJSON_GetObjectItem(j, "prefs"); SP = calloc((size_t)cJSON_GetArraySize(pr) + 1, sizeof *SP);
+  cJSON_ArrayForEach(v, pr) if (cJSON_IsString(v) && v->string) { SP[nSP].key = strdup(v->string); SP[nSP].value = strdup(v->valuestring); nSP++; }
+  aio_pairs_free(DP, nDP); DP = NULL; nDP = 0;
+  cJSON_ArrayForEach(v, cJSON_GetObjectItem(j, "device")) if (cJSON_IsString(v) && v->string) pairs_put(&DP, &nDP, v->string, v->valuestring, NULL);
+  if (cJSON_IsTrue(cJSON_GetObjectItem(j, "autoPlayFirst")) && !sset_get("autoPlayFirst", NULL)) sset_set("autoPlayFirst", "1", "0"); /* (phase 1 kept it here) */
+  cJSON_Delete(j); sp_apply();
 }
 void app_save_session(void) { char p[1200]; data_path(p, sizeof p, "session"); if (aio_save(&S, p)) fprintf(stderr, "[app] could not save the session\n"); }
 void app_save_settings(void) {
-  char p[1200]; data_path(p, sizeof p, "settings"); FILE *f = fopen(p, "wb"); if (!f) return;
-  fprintf(f, "{\"autoPlayFirst\":%s}\n", SET.autoplay_first ? "true" : "false"); fclose(f);
+  char p[1200]; data_path(p, sizeof p, "settings"); cJSON *j = cJSON_CreateObject(), *pr = cJSON_AddObjectToObject(j, "prefs");
+  for (int i = 0; i < nSP; i++) cJSON_AddStringToObject(pr, SP[i].key, SP[i].value);
+  cJSON *dv = cJSON_AddObjectToObject(j, "device"); for (int i = 0; i < nDP; i++) cJSON_AddStringToObject(dv, DP[i].key, DP[i].value);
+  char *t = cJSON_PrintUnformatted(j); cJSON_Delete(j); FILE *f = t ? fopen(p, "wb") : NULL; if (f) { fputs(t, f); fclose(f); } free(t);
 }
+typedef struct { int rc, got, send; AioPrefs prefs; AioPair *pairs; int n; AioErr e; char user[64]; } SyncJob;
+static void sync_work(void *ud) { SyncJob *j = ud;
+  if (j->send) { j->rc = aio_custom_prefs_set(&S, "aiostreams-web", j->pairs, j->n, &j->e); return; }
+  j->rc = aio_prefs_get(&S, &j->prefs, &j->e); j->got = !aio_custom_prefs_get(&S, "aiostreams-web", &j->pairs, &j->n, NULL); }
+static void sync_done(void *ud) { SyncJob *j = ud;
+  if (strcmp(j->user, S.user_id)) {} /* (another user by now) */
+  else if (j->send) { if (j->rc) { fprintf(stderr, "[settings] not sent: %s\n", j->e.msg); toast("Could not save that setting"); } }
+  else {
+    if (!j->rc) { PREFS = j->prefs; prefs_loaded = 1; fprintf(stderr, "[settings] next-episode autoplay %s, subtitles %s\n", PREFS.next_episode_autoplay ? "on" : "off", PREFS.subtitle_mode[0] ? PREFS.subtitle_mode : "Default"); }
+    if (j->got) { aio_pairs_free(SP, nSP); SP = j->pairs; nSP = j->n; j->pairs = NULL; j->n = 0; spRead = 1; sp_apply(); app_save_settings(); fprintf(stderr, "[settings] %d server settings\n", nSP); }
+    screen_redraw(); }
+  aio_pairs_free(j->pairs, j->n); free(j); }
+void settings_sync(void) { spRead = 0; SyncJob *j = calloc(1, sizeof *j); snprintf(j->user, sizeof j->user, "%s", S.user_id); net_job(sync_work, sync_done, j); }
+/* Ported from Viren070/AIOStreams packages/web/src/lib/settings/store.ts: defaults are left out, "saved":"1" marks the document */
+void sset_set(const char *key, const char *value, const char *dflt) {
+  pairs_put(&SP, &nSP, key, value, dflt); pairs_put(&SP, &nSP, "saved", "1", NULL);
+  sp_apply(); app_save_settings();
+  if (!spRead || !aio_signed_in(&S)) return; /* ponytail: sent at once, no 500 ms debounce; settings change one press at a time */
+  SyncJob *j = calloc(1, sizeof *j); snprintf(j->user, sizeof j->user, "%s", S.user_id); j->send = 1; j->n = nSP; j->pairs = calloc((size_t)nSP + 1, sizeof *j->pairs);
+  for (int i = 0; i < nSP; i++) { j->pairs[i].key = strdup(SP[i].key); j->pairs[i].value = strdup(SP[i].value); }
+  net_job(sync_work, sync_done, j);
+}
+typedef struct { char key[48], val[48]; int b, isBool; AioErr e; int rc; } JJob;
+static void j_work(void *ud) { JJob *j = ud; j->rc = j->isBool ? aio_prefs_set_bool(&S, j->key, j->b, &j->e) : aio_prefs_set_string(&S, j->key, j->val, &j->e); }
+static void j_done(void *ud) { JJob *j = ud; if (j->rc) toast("Could not save that setting"); free(j); }
+void prefs_set_string(const char *key, const char *value) { JJob *j = calloc(1, sizeof *j); snprintf(j->key, sizeof j->key, "%s", key); snprintf(j->val, sizeof j->val, "%s", value ? value : ""); net_job(j_work, j_done, j); }
+void prefs_set_bool(const char *key, int value) { JJob *j = calloc(1, sizeof *j); snprintf(j->key, sizeof j->key, "%s", key); j->b = value; j->isBool = 1; net_job(j_work, j_done, j); }
 void app_host(const char *base, char *out, size_t n) {
   const char *h = strstr(base ? base : "", "://"); h = h ? h + 3 : (base ? base : "");
   size_t l = strcspn(h, "/?#"); const char *at = memchr(h, '@', l); if (at) { l -= (size_t)(at + 1 - h); h = at + 1; } /* (never credentials) */
@@ -116,7 +193,12 @@ static const char *ICONS[IC_N] = {
   "M7 19a5 5 0 0 1-.6-10A6 6 0 0 1 18 9.5a4.8 4.8 0 0 1-.5 9.5z", "M3 4h18v7H3zm0 9h18v7H3zm3-6.5v2h2v-2zm0 9v2h2v-2z",
   "M5 4v16l11-8zm12 0h3v16h-3z", "M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z", "M12 4V1l5 4-5 4V6a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z",
   "m9 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6z", "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 8v7h2v-7zm0-4v2h2V6z",
-  "M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" };
+  "M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
+  "M3 5h18v14H3zm2 2v10h14V7zm2 3h4v1.5H8.5v1h2.5V14H7zm6 0h4v1.5h-2.5v1h2.5V14h-4z",
+  "M3 9h4l5-4v14l-5-4H3zm13-1a5 5 0 0 1 0 8l-1.4-1.4a3 3 0 0 0 0-5.2zm2.8-2.8a9 9 0 0 1 0 13.6l-1.4-1.4a7 7 0 0 0 0-10.8z",
+  "M4 5v14l8-7zm8 0v14l8-7z",
+  "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1 3h2v5.4l3.8 2.2-1 1.7-4.8-2.8z",
+  "M12 4a9 9 0 0 1 8.5 12l-1.9-.7A7 7 0 1 0 5.4 15.3l-1.9.7A9 9 0 0 1 12 4zm4.2 3.4 1.4 1.4-4.2 4.2a1.6 1.6 0 1 1-1.4-1.4z" };
 void icon(int id, float x, float y, float size, uint32_t c) {
   static GLuint tex[IC_N]; if (id < 0 || id >= IC_N) return;
   if (!tex[id]) { Poly p = { .k = 64 / 24.0f }; path(&p, ICONS[id]); tex[id] = fill(&p, 64); }
@@ -182,6 +264,78 @@ int picture(const char *url, float x, float y, float w, float h, float r, float 
   if (ia > ba) { float k = ba / ia; u0 = (1 - k) / 2; u1 = 1 - u0; } else if (ia < ba) { float k = ia / ba; v0 = (1 - k) / 2; v1 = 1 - v0; }
   gfx_image_uv(t.tex, x, y, w, h, r, col_alpha(C_WHITE, a * alpha), u0, v0, u1, v1); return 1;
 }
+
+float pill_w(const char *label) { return text_width(label, 24, 1) + 56; }
+float pill(float x, float y, const char *label, int sel, float f) {
+  float w = pill_w(label);
+  gfx_push_xform(x + w / 2, y + 28, 1 + 0.06f * f, 0, 0); ring(x, y, w, 56, 28, f);
+  if (sel) gfx_rrect(x, y, w, 56, 28, RGBA(255, 255, 255, 38));
+  tdraw(label, x + 28, y + 12, 24, 32, 1, sel || f > 0.5f ? C_WHITE : C_MUTED_HI); gfx_pop_xform(); return w;
+}
+void page_head(const char *title) {
+  logo(SAFE_X, SAFE_Y + 10, 52, C_WHITE); tdraw("AIOStreams", SAFE_X + 68, SAFE_Y + 17, 30, 38, 1, C_WHITE);
+  if (title) tdraw(title, SAFE_X, SAFE_Y + 100, 48, 56, 1, C_WHITE);
+}
+
+/* ---------- the poster grid ---------- */
+int grid_cols(float w) { int c = (int)((w + 32) / (GRID_CW + 32)); return c < 1 ? 1 : c; }
+void grid_clear(Grid *g) { aio_items_free(&g->l); free(g->zf); memset(g, 0, sizeof *g); }
+void grid_take(Grid *g, AioItemList *l, int append) {
+  if (!append) { aio_items_free(&g->l); g->l = *l; g->focus = 0; g->sy = 0; }
+  else { AioItem *n = realloc(g->l.items, (size_t)(g->l.count + l->count + 1) * sizeof *n);
+    if (!n) { aio_items_free(l); return; }
+    g->l.items = n; memcpy(n + g->l.count, l->items, (size_t)l->count * sizeof *n); g->l.count += l->count; g->l.total = l->total; free(l->items); }
+  memset(l, 0, sizeof *l); g->state = 2; g->paging = 0;
+  if (g->zcap < g->l.count + 1) { g->zf = realloc(g->zf, (size_t)(g->l.count + 1) * sizeof *g->zf); for (int i = g->zcap; i <= g->l.count; i++) g->zf[i] = 0; g->zcap = g->l.count + 1; }
+  if (g->focus >= g->l.count) g->focus = g->l.count ? g->l.count - 1 : 0;
+}
+AioItem *grid_item(Grid *g) { return g->state == 2 && g->focus < g->l.count ? &g->l.items[g->focus] : NULL; }
+int grid_key(Grid *g, int cols, int k) {
+  int n = g->l.count, f = g->focus;
+  if (k == K_LEFT && f % cols > 0) f--; else if (k == K_RIGHT && f % cols < cols - 1 && f + 1 < n) f++;
+  else if (k == K_UP && f >= cols) f -= cols; else if (k == K_DOWN && f + cols < n) f += cols;
+  else if (k == K_DOWN && f / cols < (n - 1) / cols) f = n - 1; /* (the last row is short) */
+  else return 0;
+  g->focus = f; return 1;
+}
+int grid_wants_more(const Grid *g, int cols) { return g->state == 2 && !g->paging && g->l.count < g->l.total && g->focus / cols >= (g->l.count - 1) / cols - 1; }
+static void grid_card(const AioItem *it, float x, float y, float z) {
+  float w = GRID_CW, h = 348; char u[1200], b[64]; int person = it->type && !strcmp(it->type, "Person");
+  gfx_push_opacity(0.85f + 0.15f * z);
+  gfx_push_xform(x + w / 2, y + h / 2, 1 + 0.08f * z, 0, 0);
+  if (person) { float d = w - 16, px = x + 8, py = y + (h - d) / 2; ring(px, py, d, d, d / 2, z); gfx_rrect(px, py, d, d, d / 2, RGB(54, 54, 54));
+    if (!aio_image_url(&S, it->id, "Primary", it->tag_primary, 240, u, sizeof u) || !picture(u, px, py, d, d, d / 2, 1)) {
+      char in[8] = { 0 }; size_t l = 1; const char *nm = it->name ? it->name : "?"; while (nm[l] && (nm[l] & 0xc0) == 0x80) l++; memcpy(in, nm, l < 7 ? l : 7); tdraw_c(in, px + d / 2, py + (d - 56) / 2, 48, 56, 1, C_WHITE); } }
+  else { ring(x, y, w, h, 12, z); gfx_rrect(x, y, w, h, 12, C_SURFACE);
+    int has = aio_poster_url(&S, it, 240, u, sizeof u);
+    if (!has || !picture(u, x, y, w, h, 12, 1)) { if (!has) { gfx_rrect_grad(x, y, w, h, 12, RGB(54, 54, 54), C_PAPER, 1); text_draw_wrap(it->name ? it->name : "", x + 20, y + h - 94, 26, 1, C_WHITE, w - 40, 2, 32); } }
+    gfx_rrect_outline(x, y, w, h, 12, 1, RGBA(255, 255, 255, 13));
+    if (it->position_ticks > 0 && it->runtime_ticks > 0 && !it->played) { gfx_push_clip(x, y, w, h); gfx_rect(x, y + h - 8, w, 8, RGBA(0, 0, 0, 153)); gfx_rect(x, y + h - 8, w * (float)it->position_ticks / it->runtime_ticks, 8, C_WHITE); gfx_pop_clip(); }
+    if (it->played) { gfx_rrect(x + w - 52, y + 12, 40, 40, 20, C_WHITE); icon(IC_CHECK, x + w - 46, y + 18, 28, C_BLACK); } }
+  gfx_pop_xform();
+  float ty = y + h + 12 + 14 * z;
+  tdraw_fit(it->name ? it->name : "", x, ty, 22, 30, 1, z > 0.5f ? C_WHITE : C_FG, w);
+  if (person && it->role) tdraw_fit(it->role, x, ty + 30, 20, 28, 0, C_MUTED, w);
+  else if (it->year > 0) { snprintf(b, sizeof b, "%d", it->year); tdraw(b, x, ty + 30, 20, 28, 0, C_MUTED); }
+  gfx_pop_opacity();
+}
+void grid_draw(Grid *g, float x, float y, float w, float h, int focused, HitFn pt) {
+  int cols = grid_cols(w); float step = (w - GRID_CW) / (cols > 1 ? cols - 1 : 1); if (step > GRID_CW + 48) step = GRID_CW + 48;
+  if (g->state == 1) { spinner(x + 40, y + 120, 22, C_WHITE); return; }
+  if (g->state == 3) { tdraw("This could not be loaded. Press OK to try again.", x, y + 40, 26, 38, 0, C_MUTED); return; }
+  if (g->state != 2) return;
+  int fr = g->focus / cols; float want = fr > 0 ? (fr - 0.35f) * GRID_ROW : 0; if (want < 0) want = 0;
+  anim_to(&g->sy, want, 14);
+  gfx_push_clip(x - 40, y - 30, w + 80, h + 30);
+  int r0 = (int)(g->sy / GRID_ROW) - 1; if (r0 < 0) r0 = 0;
+  for (int i = r0 * cols; i < g->l.count; i++) { int r = i / cols, c = i % cols; float cy = y + r * GRID_ROW - g->sy; if (cy > y + h) break;
+    int f = focused && i == g->focus; if (i < g->zcap) anim_fade(&g->zf[i], f, 14);
+    grid_card(&g->l.items[i], x + c * step, cy, i < g->zcap ? g->zf[i] : f);
+    if (pt) hit_add(x + c * step, cy, GRID_CW, 348 + 70, pt, i, 0); }
+  if (g->paging) spinner(x + w / 2, y + h - 40, 18, C_WHITE);
+  gfx_pop_clip();
+}
+void open_any(const AioItem *it) { if (it->type && !strcmp(it->type, "Person")) person_open(it); else item_open(it); }
 
 static char toastMsg[200]; static double toastAt;
 void toast(const char *fmt, ...) { va_list ap; va_start(ap, fmt); vsnprintf(toastMsg, sizeof toastMsg, fmt, ap); va_end(ap);
@@ -261,7 +415,7 @@ void item_copy(AioItem *d, const AioItem *s) {
   *d = *s;
   char **f[] = { &d->id, &d->name, &d->type, &d->collection_type, &d->series_id, &d->series_name, &d->season_id, &d->overview,
                  &d->official_rating, &d->premiere_date, &d->genres, &d->tag_primary, &d->tag_thumb, &d->tag_logo, &d->tag_backdrop,
-                 &d->series_primary_tag, &d->parent_backdrop_id, &d->parent_backdrop_tag, &d->parent_thumb_id, &d->parent_thumb_tag, &d->last_played };
+                 &d->series_primary_tag, &d->parent_backdrop_id, &d->parent_backdrop_tag, &d->parent_thumb_id, &d->parent_thumb_tag, &d->last_played, &d->role, &d->end_date };
   for (size_t i = 0; i < sizeof f / sizeof *f; i++) *f[i] = dup(*f[i]);
 }
 void fmt_time(char *o, size_t n, double sec) {

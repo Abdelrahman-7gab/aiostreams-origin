@@ -67,7 +67,6 @@ static cJSON *items_where(int (*keep)(const cJSON *, const char *), const char *
   cJSON_ArrayForEach(v, cJSON_GetObjectItem(db, "items")) if (keep(v, arg)) cJSON_AddItemToArray(arr, cJSON_Duplicate(v, 1));
   return arr;
 }
-static int k_view(const cJSON *v, const char *a) { return !strcmp(js(v, "_view"), a); }
 static int k_id(const cJSON *v, const char *a) { return !strcmp(js(v, "Id"), a); }
 static int k_season(const cJSON *v, const char *a) { return !strcmp(js(v, "SeasonId"), a); }
 static int k_seasons(const cJSON *v, const char *a) { return !strcmp(js(v, "Type"), "Season") && !strcmp(js(v, "SeriesId"), a); }
@@ -78,6 +77,38 @@ static int k_series_nextup(const cJSON *v, const char *a) { /* the in-progress o
   if (strcmp(js(v, "Type"), "Episode") || strcmp(js(v, "SeriesId"), a)) return 0;
   return !cJSON_IsTrue(cJSON_GetObjectItem(cJSON_GetObjectItem(v, "UserData"), "Played")); }
 
+/* /Items filters: the query's SearchTerm, IncludeItemTypes, Filters, PersonIds, GenreIds, ParentId */
+static void qdec(char *v) { char *o = v; for (char *c = v; *c; c++) { if (*c == '%' && c[1] && c[2]) { char h[3] = { c[1], c[2], 0 }; *o++ = (char)strtol(h, NULL, 16); c += 2; } else *o++ = *c == '+' ? ' ' : *c; } *o = 0; }
+static int has_str(const cJSON *arr, const char *key, const char *val) { const cJSON *v; cJSON_ArrayForEach(v, arr) { const char *x = key ? js(v, key) : cJSON_IsString(v) ? v->valuestring : ""; if (!strcasecmp(x, val)) return 1; } return 0; }
+static const char *genre_name(const char *id) { const cJSON *g; cJSON_ArrayForEach(g, cJSON_GetObjectItem(db, "genres")) if (!strcmp(js(g, "Id"), id)) return js(g, "Name"); return ""; }
+static int k_query(const cJSON *v, const char *q) {
+  char a[256]; const cJSON *ud = cJSON_GetObjectItem(v, "UserData");
+  if (qget(q, "ParentId", a, sizeof a) && strcmp(js(v, "_view"), a)) return 0;
+  if (qget(q, "IncludeItemTypes", a, sizeof a)) { char t[64]; snprintf(t, sizeof t, "%s", js(v, "Type")); qdec(a); int ok = 0; for (char *p = strtok(a, ","); p; p = strtok(NULL, ",")) if (!strcmp(p, t)) ok = 1; if (!ok) return 0; }
+  else if (!strcmp(js(v, "Type"), "Person") || !strcmp(js(v, "Type"), "Season") || !strcmp(js(v, "Type"), "Episode")) return 0;
+  if (qget(q, "SearchTerm", a, sizeof a)) { qdec(a); if (!strcasestr(js(v, "Name"), a)) return 0; }
+  if (qget(q, "PersonIds", a, sizeof a) && (qdec(a), 1) && !has_str(cJSON_GetObjectItem(v, "People"), "Id", a)) return 0;
+  if (qget(q, "GenreIds", a, sizeof a) && (qdec(a), *a) && !has_str(cJSON_GetObjectItem(v, "Genres"), NULL, genre_name(a))) return 0;
+  if (qget(q, "Filters", a, sizeof a)) {
+    if (!strcmp(a, "IsFavorite") && !cJSON_IsTrue(cJSON_GetObjectItem(ud, "IsFavorite"))) return 0;
+    if (!strcmp(a, "IsPlayed") && !cJSON_IsTrue(cJSON_GetObjectItem(ud, "Played"))) return 0;
+    if (!strcmp(a, "IsUnplayed") && cJSON_IsTrue(cJSON_GetObjectItem(ud, "Played"))) return 0;
+    if (!strcmp(a, "IsResumable") && !(cJSON_GetNumberValue(cJSON_GetObjectItem(ud, "PlaybackPositionTicks")) > 0)) return 0; }
+  return 1;
+}
+static int by_name(const void *a, const void *b) { return strcasecmp(js(*(cJSON *const *)a, "Name"), js(*(cJSON *const *)b, "Name")); }
+static cJSON *sorted(cJSON *arr, const char *q) { /* SortBy SortName only (the rest keep the file's order) */
+  char a[64], o[32] = ""; if (!qget(q, "SortBy", a, sizeof a) || strncmp(a, "SortName", 8)) return arr; qget(q, "SortOrder", o, sizeof o);
+  int n = cJSON_GetArraySize(arr); cJSON **v = malloc((size_t)(n + 1) * sizeof *v); for (int i = 0; i < n; i++) v[i] = cJSON_DetachItemFromArray(arr, 0);
+  qsort(v, (size_t)n, sizeof *v, by_name); for (int i = 0; i < n; i++) cJSON_AddItemToArray(arr, v[!strcmp(o, "Descending") ? n - 1 - i : i]); free(v); return arr; }
+static char subs_text[64 * 1024];
+static const char *subtitle_file(int vtt) { /* a line every 4 s for 10 minutes */
+  size_t o = 0; if (vtt) o += (size_t)snprintf(subs_text, sizeof subs_text, "WEBVTT\n\n");
+  for (int i = 0; i < 150 && o < sizeof subs_text - 200; i++) { int s = i * 4 + 1, e = s + 3;
+    if (vtt) o += (size_t)snprintf(subs_text + o, sizeof subs_text - o, "%02d:%02d:%02d.000 --> %02d:%02d:%02d.500\n<i>English SDH</i> line %d\nthe second row\n\n", s / 3600, s / 60 % 60, s % 60, e / 3600, e / 60 % 60, e % 60, i + 1);
+    else o += (size_t)snprintf(subs_text + o, sizeof subs_text - o, "%d\n%02d:%02d:%02d,000 --> %02d:%02d:%02d,500\nL\xc3\xadnea %d en espa\xc3\xb1ol\n\n", i + 1, s / 3600, s / 60 % 60, s % 60, e / 3600, e / 60 % 60, e % 60, i + 1); }
+  return subs_text;
+}
 static void load(void) {
   if (db) return; const char *p = getenv("AIO_MOCK_FILE"); if (!p) p = "tools/mock.json";
   FILE *f = fopen(p, "rb"); if (!f) { fprintf(stderr, "[mock] no %s\n", p); db = cJSON_CreateObject(); return; }
@@ -117,11 +148,23 @@ NetResp mock_request(const char *method, const char *url, const char *body, size
     if (!strcmp(uid, "u2") && strcmp(js(in, "Pw"), "1234")) r = answer(401, strdup("{\"Message\":\"Wrong PIN\"}"), url);
     else { cJSON *o = auth(uid, name); r = json(o, url); cJSON_Delete(o); } }
   else if (!strcmp(path, "/UserViews")) { cJSON *o = list_of(cJSON_Duplicate(cJSON_GetObjectItem(db, "views"), 1)); r = json(o, url); cJSON_Delete(o); }
-  else if (!strcmp(path, "/Genres")) r = answer(200, strdup("{\"Items\":[],\"TotalRecordCount\":0}"), url);
+  else if (!strcmp(path, "/Genres")) { cJSON *o = list_of(cJSON_Duplicate(cJSON_GetObjectItem(db, "genres"), 1)); r = json(o, url); cJSON_Delete(o); }
+  else if (!strncmp(path, "/MediaSegments/", 15)) { cJSON *o = list_of(cJSON_Duplicate(cJSON_GetObjectItem(db, "segments"), 1)); r = json(o, url); cJSON_Delete(o); }
+  else if (strstr(path, "/Subtitles/")) r = answer(200, strdup(subtitle_file(strstr(path, ".vtt") != NULL)), url);
+  else if (!strncmp(path, "/DisplayPreferences/", 20)) { cJSON *dp = cJSON_GetObjectItem(db, "displayPrefs"); const char *doc = path + 20;
+    if (!strcmp(method, "POST") && in) { cJSON_DeleteItemFromObject(dp, doc); cJSON_AddItemToObject(dp, doc, cJSON_Duplicate(cJSON_GetObjectItem(in, "CustomPrefs"), 1)); fprintf(stderr, "[mock] POST %s %s\n", path, body); r = answer(204, NULL, url); }
+    else { cJSON *o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "Id", doc); cJSON *cp = cJSON_GetObjectItem(dp, doc); cJSON_AddItemToObject(o, "CustomPrefs", cp ? cJSON_Duplicate(cp, 1) : cJSON_CreateObject()); r = json(o, url); cJSON_Delete(o); } }
+  else if (!strncmp(path, "/Users/Configuration", 20) && in) { cJSON *c = cJSON_GetObjectItem(db, "config"), *v;
+    cJSON_ArrayForEach(v, in) { cJSON_DeleteItemFromObject(c, v->string); cJSON_AddItemToObject(c, v->string, cJSON_Duplicate(v, 1)); }
+    fprintf(stderr, "[mock] POST %s %s\n", path, body); r = answer(204, NULL, url); }
+  else if (!strncmp(path, "/UserItems/", 11) && strstr(path, "/UserData") && in) { char id[64]; snprintf(id, sizeof id, "%.*s", (int)(strstr(path, "/UserData") - path - 11), path + 11);
+    cJSON *v; cJSON_ArrayForEach(v, cJSON_GetObjectItem(db, "items")) if (!strcmp(js(v, "Id"), id)) { cJSON *ud = cJSON_GetObjectItem(v, "UserData"), *x;
+      cJSON_ArrayForEach(x, in) { cJSON_DeleteItemFromObject(ud, x->string); cJSON_AddItemToObject(ud, x->string, cJSON_Duplicate(x, 1)); } }
+    fprintf(stderr, "[mock] POST %s %s\n", path, body); r = answer(204, NULL, url); }
   else if (!strcmp(path, "/Users/Me")) { cJSON *o = cJSON_CreateObject(); cJSON_AddItemToObject(o, "Configuration", cJSON_Duplicate(cJSON_GetObjectItem(db, "config"), 1)); r = json(o, url); cJSON_Delete(o); }
   else if (!strcmp(path, "/Items")) { cJSON *arr;
     if (qget(q, "Ids", a, sizeof a)) arr = items_where(k_id, a);
-    else if (qget(q, "ParentId", a, sizeof a)) { arr = items_where(k_view, a);
+    else if (qget(q, "ParentId", a, sizeof a) || qget(q, "SearchTerm", a, sizeof a) || qget(q, "Filters", a, sizeof a) || qget(q, "PersonIds", a, sizeof a)) { arr = sorted(items_where(k_query, q), q);
       int start = qget(q, "StartIndex", b2, sizeof b2) ? atoi(b2) : 0, lim = qget(q, "Limit", b2, sizeof b2) ? atoi(b2) : 100;
       int total = cJSON_GetArraySize(arr); for (int i = 0; i < start && cJSON_GetArraySize(arr); i++) cJSON_DeleteItemFromArray(arr, 0);
       first_n(arr, lim); cJSON *o = list_of(arr); cJSON_ReplaceItemInObject(o, "TotalRecordCount", cJSON_CreateNumber(total)); r = json(o, url); cJSON_Delete(o); goto out; }
@@ -144,7 +187,9 @@ NetResp mock_request(const char *method, const char *url, const char *body, size
     snprintf(a, sizeof a, "%.*s", (int)(strstr(path, "/PlaybackInfo") - path - 7), path + 7);
     cJSON *found = items_where(k_id, a), *it = cJSON_GetArrayItem(found, 0); char which[32];
     snprintf(which, sizeof which, "%s", it && *js(it, "_streams") ? js(it, "_streams") : "default"); cJSON_Delete(found);
-    cJSON *o = cJSON_CreateObject(); cJSON_AddItemToObject(o, "MediaSources", cJSON_Duplicate(cJSON_GetObjectItem(cJSON_GetObjectItem(db, "streams"), which), 1));
+    cJSON *o = cJSON_CreateObject(), *ms = cJSON_Duplicate(cJSON_GetObjectItem(cJSON_GetObjectItem(db, "streams"), which), 1);
+    if (in && *js(in, "MediaSourceId")) { cJSON *v; cJSON_ArrayForEach(v, ms) cJSON_AddItemToObject(v, "MediaStreams", cJSON_Duplicate(cJSON_GetObjectItem(db, "mediaStreams"), 1)); }
+    cJSON_AddItemToObject(o, "MediaSources", ms);
     cJSON_AddStringToObject(o, "PlaySessionId", "mock-session"); r = json(o, url); cJSON_Delete(o);
     pthread_mutex_unlock(&mu); cJSON_Delete(in); struct timespec ts = { 0, 700 * 1000000L }; nanosleep(&ts, NULL); return r; /* a stream search takes a moment */ }
   else if (!strncmp(path, "/Items/", 7) && strstr(path, "/Images/")) {

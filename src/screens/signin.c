@@ -109,6 +109,10 @@ void signin_open(void) {
   while (screen_depth() > 1) screen_pop();
   screen_replace(&signinScreen);
 }
+void profiles_open(void) { /* Settings > Switch profile: who's watching, for the signed-in account */
+  while (screen_depth() > 1) screen_pop();
+  G.typedSlash = 0; G.user[0] = 0; go(ST_PROFILES); screen_replace(&signinScreen); profiles();
+}
 static void enter(void) {
   if (G.st != ST_ADDR || G.addr[0]) return;
   go(ST_ADDR); fprintf(stderr, "[signin] server address step\n");

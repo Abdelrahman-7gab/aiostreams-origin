@@ -69,9 +69,6 @@ static void page_more(Row *r, int i) {
   if (r->cw || r->paging || r->state != 2 || r->l.count >= r->l.total || r->focus < r->l.count - 6) return;
   r->paging = 1; row_job(i, r->l.count);
 }
-static void prefs_work(void *ud) { Job *j = ud; j->rc = aio_prefs_get(&S, &j->prefs, &j->e); }
-static void prefs_done(void *ud) { Job *j = ud; if (!j->rc && j->gen == H.gen) { PREFS = j->prefs; prefs_loaded = 1;
-    fprintf(stderr, "[home] next-episode autoplay %s\n", PREFS.next_episode_autoplay ? "on" : "off"); } free(j); }
 
 static void reset(void) {
   H.gen++;
@@ -81,7 +78,7 @@ static void reset(void) {
   H.viewsState = 1; H.watchSeen = app_watch_changed;
   Job *j = calloc(1, sizeof *j); j->gen = H.gen; net_job(views_work, views_done, j);
   rows_load(0);
-  if (!prefs_loaded) { j = calloc(1, sizeof *j); j->gen = H.gen; net_job(prefs_work, prefs_done, j); }
+  if (!prefs_loaded) settings_sync();
 }
 void home_open(void) {
   while (screen_depth() > 1) screen_pop();

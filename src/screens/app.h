@@ -15,9 +15,53 @@
 
 /* ---- session and settings ---- */
 extern AioSession S;          /* the signed-in session; jobs read it, only the drawing thread changes it */
-typedef struct { int autoplay_first; } Settings; /* this device only, for now (FEATURES.md S autoPlayFirst, default off) */
+typedef struct { int autoplay_first; } Settings; /* S autoPlayFirst (default off), kept in step with sset_* */
 extern Settings SET;
-extern AioPrefs PREFS; extern int prefs_loaded; /* the server's user configuration (EnableNextEpisodeAutoPlay) */
+extern AioPrefs PREFS; extern int prefs_loaded; /* the server's user configuration (J: EnableNextEpisodeAutoPlay, languages) */
+/* The app's settings kept on the server per user (FEATURES.md 6, "S": DisplayPreferences aiostreams-web, CustomPrefs
+   strings, booleans "1"/"0", only non-default values). A copy is kept on the TV for before the server answers.
+   settings_sync() asks the server for S and J (Home does it once per sign-in). sset_set() changes one value and
+   sends the whole document back (only once the server's document was read: never a partial one over it). */
+void settings_sync(void);
+const char *sset_get(const char *key, const char *dflt);
+int  sset_flag(const char *key, int dflt);
+int  sset_int(const char *key, int dflt);
+void sset_set(const char *key, const char *value, const char *dflt); /* value == dflt: the key is left out */
+void prefs_set_string(const char *key, const char *value); /* J: the server in the background (PREFS: the caller) */
+void prefs_set_bool(const char *key, int value);
+/* D: this TV only (settings.json "device"), same calls as S */
+const char *dset_get(const char *key, const char *dflt);
+void dset_set(const char *key, const char *value, const char *dflt);
+
+/* Everything the player and the version list go by, from S, D and J (FEATURES.md 6), always current:
+   read it when needed, don't keep a copy. J values (languages, subtitle mode, next-episode autoplay) are in PREFS. */
+enum { SEG_INTRO, SEG_RECAP, SEG_OUTRO, SEG_PREVIEW, SEG_COMMERCIAL, SEG_N };
+enum { SEG_ASK, SEG_SKIP, SEG_NONE };
+enum { NEXT_AT_CREDITS, NEXT_AT_END, NEXT_OFF };
+enum { FIT_FIT, FIT_CROP, FIT_STRETCH };
+typedef struct {
+  /* Playback (S) */
+  int autoplay_first, preload_versions;
+  int next_prompt, next_lead_s, next_countdown_s, next_fallback_first; /* NEXT_AT_*; seconds; play the first version when none matches */
+  int still_watching;              /* ask after this many episodes in a row without a key; 0 = never */
+  int skip_fillers, skip_recaps;
+  int segment[SEG_N];              /* SEG_ASK / SEG_SKIP / SEG_NONE, per MediaSegment type */
+  int chapter_skips;               /* also skip by the file's chapter names */
+  /* Player (D) */
+  int try_next_version, versions_at_once, start_next_after_s, wait_chosen_s;
+  int back_minimises, skip_s, show_clock, seek_previews, video_fit, play_usenet;
+  float held_rate;                 /* speed while a seek key is held */
+  /* Subtitle style (S, D for HDR) */
+  float sub_scale;                 /* tiny .65, small .8, normal 1, large 1.25, huge 1.5 */
+  int sub_outline_px;              /* none 0, thin 1, normal 2, thick 3 */
+  char sub_font[24];               /* default, sans-serif, serif, monospace, casual, cursive, ... */
+  unsigned sub_color, sub_outline_color, sub_bg_color; /* 0xRRGGBB */
+  int sub_bg_opacity;              /* 0..100 */
+  int sub_bold, sub_shadow, sub_override_styled;
+  int sub_position;                /* percent of the picture's height up from the default, -3..30 */
+  int sub_hdr_brightness;          /* percent, 80 on TV */
+} PlayerSettings;
+const PlayerSettings *player_settings(void);
 void app_load(void);          /* session + settings from plat_data_dir() */
 void app_save_session(void);
 void app_save_settings(void);
@@ -50,7 +94,8 @@ void  tdraw_c(const char *s, float cx, float y, float size, float lh, int bold, 
 
 /* ---- icons (mockup glyphs, rasterised once) and the logo ---- */
 enum { IC_PLAY, IC_PAUSE, IC_HOME, IC_SEARCH, IC_COMPASS, IC_HEART, IC_HEART_O, IC_GEAR, IC_LAYERS, IC_CHECK,
-       IC_BOLT, IC_CLOUD, IC_SERVER, IC_NEXT, IC_BACK10, IC_FWD10, IC_CHEV, IC_INFO, IC_RESTART, IC_N };
+       IC_BOLT, IC_CLOUD, IC_SERVER, IC_NEXT, IC_BACK10, IC_FWD10, IC_CHEV, IC_INFO, IC_RESTART, IC_CC, IC_AUDIO, IC_SKIP,
+       IC_CLOCK, IC_SPEED, IC_N };
 void icon(int id, float x, float y, float size, uint32_t c);
 void logo(float x, float y, float size, uint32_t c);
 
@@ -85,6 +130,27 @@ int  osk_key(Osk *k, int key, char *buf, size_t cap); /* 1 handled, 2 Done press
 void osk_draw(Osk *k, float x, float y, int focused, const char *doneLabel);
 void text_append(char *buf, size_t cap, const char *utf8); /* the Mac keyboard's text */
 
+/* a pill tab or choice 56 high (season tabs, Discover's filters): sel = the current one, f = focus; returns its width */
+float pill(float x, float y, const char *label, int sel, float f);
+float pill_w(const char *label);
+/* the page heading every browse screen has: the logo, then a title */
+void page_head(const char *title);
+
+/* a poster grid (Discover, Favourites, History, Search, Person): rows of 2:3 posters (people round) with the title
+   and year under them, the focused one zoomed with the ring; only the rows in view are drawn (and ask pictures).
+   pt: the pointer's focus callback, called with (index, 0). state: 0 nothing asked, 1 loading, 2 loaded, 3 failed */
+typedef struct { AioItemList l; int focus, state, paging; float sy, *zf; int zcap; } Grid;
+#define GRID_CW 232.0f
+#define GRID_ROW 470.0f
+int  grid_cols(float w);
+void grid_take(Grid *g, AioItemList *l, int append); /* takes the list's items (append: after the ones there) */
+void grid_clear(Grid *g);
+int  grid_key(Grid *g, int cols, int k);             /* 1 = moved; 0 = not its key (Up from the top row, Left at the edge...) */
+int  grid_wants_more(const Grid *g, int cols);       /* focus in the last two rows and more on the server */
+void grid_draw(Grid *g, float x, float y, float w, float h, int focused, HitFn pt);
+AioItem *grid_item(Grid *g);
+void open_any(const AioItem *it);                    /* a card's OK: a person's page, else the title page */
+
 /* ---- items ---- */
 void item_copy(AioItem *dst, const AioItem *src); /* deep copy; free with aio_item_free */
 void fmt_time(char *out, size_t n, double sec);     /* 18:42, 1:02:03 */
@@ -95,11 +161,17 @@ const char *ep_code(const AioItem *it, char *out, size_t n); /* "S1 E3", "" when
 long long resume_ms(const AioItem *it); /* the resume point (0 when played: FEATURES.md 4.6) */
 
 /* ---- screens and the ways between them ---- */
-extern const Screen splashScreen, signinScreen, homeScreen, itemScreen, versionsScreen, playerScreen, settingsScreen;
+extern const Screen splashScreen, signinScreen, homeScreen, itemScreen, versionsScreen, playerScreen, settingsScreen,
+                    searchScreen, browseScreen, personScreen;
 void signin_open(void);                       /* replaces everything with the sign-in screen */
 void home_open(void);                         /* replaces everything with Home */
 void item_open(const AioItem *it);            /* pushes the title page */
 void settings_open(void);
+void search_open(void);
+void profiles_open(void);
+enum { BROWSE_DISCOVER, BROWSE_FAVOURITES, BROWSE_HISTORY };
+void browse_open(int kind);
+void person_open(const AioItem *person);
 /* Play: FEATURES.md 4.1. held = OK was held on the button. Pushes the version list, which plays straight away
    (replacing itself with the player) or shows the versions. list = 1: always show the list (the Versions button). */
 void play_item(const AioItem *it, long long start_ms, int held, int list);
