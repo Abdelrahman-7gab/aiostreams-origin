@@ -71,6 +71,8 @@ int img_get(const char *url, int maxW, int maxH, ImgTex *out) {
   if (out) { out->tex = e->tex; out->w = e->w; out->h = e->h; out->age = (SDL_GetTicks() - e->readyAt) / 1000.0f; }
   return 1;
 }
+static int trim;
+void img_trim(void) { trim = 1; }
 void img_frame(void) {
   frame++;
   int uploads = 0, more = 0;
@@ -80,6 +82,7 @@ void img_frame(void) {
     e->bytes = (size_t)e->w * e->h * 4; used += e->bytes; e->readyAt = SDL_GetTicks(); e->state = E_READY; uploads++; }
   if (more) screen_redraw();
   /* over the budget, or too many entries: the least recently drawn go (never one drawn last frame, never one being loaded) */
+  size_t cap = budget; if (trim) { budget = 0; trim = 0; }
   while (used > budget || nents > 600) {
     Ent **victim = NULL;
     for (Ent **pp = &ents; *pp; pp = &(*pp)->next) { Ent *e = *pp;
@@ -91,4 +94,5 @@ void img_frame(void) {
     if (e->tex) { gfx_tex_free(e->tex); used -= e->bytes; }
     free(e->url); free(e);
   }
+  budget = cap;
 }

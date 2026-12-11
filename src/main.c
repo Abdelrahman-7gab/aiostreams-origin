@@ -1,7 +1,9 @@
 /* The loop: events -> keys -> the top screen; the network jobs' results; the video pipeline; a frame drawn only
    when something asked for one (budget TVs: an idle menu costs nothing).
    Window and GL setup adapted from stremio-origin/webos, GPL-3.0: src/main.c
-   Development: AIO_SHOT=file.ppm writes the AIO_SHOT_FRAME-th drawn frame (default 30); AIO_QUIT_AFTER=seconds. */
+   Development: AIO_SHOT=file.ppm writes the AIO_SHOT_FRAME-th drawn frame (default 30); AIO_QUIT_AFTER=seconds;
+   AIO_KEYS="1.5 down ok 2 hold shot:/tmp/a.ppm type:abc back" plays remote keys (numbers wait that many seconds,
+   hold = OK held 0.7 s, shot: writes the next frame, type: sends text) to walk the screens unattended. */
 #include "platform/plat.h"
 #include "core/keys.h"
 #include "core/net.h"
@@ -16,7 +18,27 @@
 #include <locale.h>
 
 const char *app_launch_params; /* webOS hands a native app its launch parameters as JSON in argv[1] */
-extern const Screen testScreen; /* screens/test.c */
+extern const Screen splashScreen; /* screens/splash.c */
+
+static const char *script, *shotNow; static double scriptAt, holdUntil; static char shotBuf[512];
+static void key_to_top(int k, int up) { const Screen *t = screen_top(); if (!t) return;
+  if (!up && k == K_EXIT) screen_quit(); else if (!up && t->key) t->key(k); else if (up && t->keyup) t->keyup(k); screen_redraw(); }
+static void script_step(void) {
+  static const char *names[] = { "left", "right", "up", "down", "ok", "back", "play", "pause", "pp", "stop", "rew", "ff", "red", "green", "yellow", "blue", "chup", "chdown", "exit", "info" };
+  static const int codes[] = { K_LEFT, K_RIGHT, K_UP, K_DOWN, K_OK, K_BACK, K_PLAY, K_PAUSE, K_PLAYPAUSE, K_STOP, K_REW, K_FF, K_RED, K_GREEN, K_YELLOW, K_BLUE, K_CH_UP, K_CH_DOWN, K_EXIT, K_INFO };
+  if (holdUntil > 0) { if (ui_time() < holdUntil) return; holdUntil = 0; key_to_top(K_OK, 1); }
+  while (script && *script && ui_time() >= scriptAt) {
+    while (*script == ' ') script++;
+    size_t n = strcspn(script, " "); char tok[300]; if (!n) break; snprintf(tok, sizeof tok, "%.*s", (int)(n < 299 ? n : 299), script); script += n;
+    fprintf(stderr, "[keys] %s\n", tok);
+    if ((tok[0] >= '0' && tok[0] <= '9') || tok[0] == '.') { scriptAt = ui_time() + atof(tok); return; }
+    if (!strncmp(tok, "shot:", 5)) { snprintf(shotBuf, sizeof shotBuf, "%s", tok + 5); shotNow = shotBuf; screen_redraw(); scriptAt = ui_time() + 0.1; return; }
+    if (!strncmp(tok, "type:", 5)) { const Screen *t = screen_top(); if (t && t->text) t->text(tok + 5); screen_redraw(); continue; }
+    if (!strcmp(tok, "hold")) { key_to_top(K_OK, 0); holdUntil = ui_time() + 0.7; return; }
+    if (tok[0] == 'k' && tok[1] >= '0' && tok[1] <= '9' && !tok[2]) { key_to_top(K_0 + tok[1] - '0', 0); key_to_top(K_0 + tok[1] - '0', 1); continue; }
+    for (unsigned i = 0; i < sizeof names / sizeof *names; i++) if (!strcmp(tok, names[i])) { key_to_top(codes[i], 0); key_to_top(codes[i], 1); }
+  }
+}
 
 static void gl_config(int cfg) { /* 0 RGBA8, 1 RGB565; never depth, stencil or multisampling */
   SDL_GL_SetAttribute(SDL_GL_RED_SIZE, cfg ? 5 : 8); SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, cfg ? 6 : 8);
@@ -59,7 +81,8 @@ int main(int argc, char **argv) {
   net_init();
   img_init(0);
   if (!text_init(plat_asset_dir())) return 1;
-  screen_push(&testScreen);
+  screen_push(&splashScreen);
+  script = getenv("AIO_KEYS");
 
   const char *shot = getenv("AIO_SHOT"); int shotAt = getenv("AIO_SHOT_FRAME") ? atoi(getenv("AIO_SHOT_FRAME")) : 30;
   double quitAt = getenv("AIO_QUIT_AFTER") ? atof(getenv("AIO_QUIT_AFTER")) : 0;
@@ -69,14 +92,13 @@ int main(int argc, char **argv) {
     while (have) {
       if (plat_lifecycle(&e) > 0) screen_redraw();
       if (e.type == SDL_QUIT) screen_quit();
-      else if (e.type == SDL_KEYDOWN) { int k = plat_map_key(&e.key); const Screen *t = screen_top();
-        if (k == K_EXIT) screen_quit(); else if (k && t && t->key) { t->key(k); screen_redraw(); } }
+      else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) { int k = plat_map_key(&e.key); if (k) key_to_top(k, e.type == SDL_KEYUP); }
       else if (e.type == SDL_TEXTINPUT) { const Screen *t = screen_top(); if (t && t->text) { t->text(e.text.text); screen_redraw(); } }
       else if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_EXPOSED)) {
         SDL_GL_GetDrawableSize(win, &dw, &dh); gfx_resize(dw, dh); video_set_surface(dw, dh); screen_redraw(); }
       have = SDL_PollEvent(&e);
     }
-    net_pump(); video_pump(); plat_luna_pump();
+    net_pump(); video_pump(); plat_luna_pump(); if (script || holdUntil > 0) script_step();
     if (quitAt > 0 && ui_time() > quitAt) screen_quit();
     if (plat_behind() || !screen_wants_frame()) continue;
     Uint32 t0 = SDL_GetTicks();
@@ -85,6 +107,7 @@ int main(int argc, char **argv) {
     const Screen *t = screen_top(); if (t && t->draw) t->draw();
     gfx_end();
     if (shot && ++frames == shotAt) fprintf(stderr, "[dev] screenshot %s: %s\n", shot, gfx_screenshot(shot) ? "written" : "failed");
+    if (shotNow) { fprintf(stderr, "[dev] screenshot %s: %s\n", shotNow, gfx_screenshot(shotNow) ? "written" : "failed"); shotNow = NULL; }
     SDL_GL_SwapWindow(win);
 #ifndef AIO_MAC
     { Uint32 spent = SDL_GetTicks() - t0; if (spent < 16) SDL_Delay(16 - spent); } /* (no vsync: at most ~60 frames a second) */

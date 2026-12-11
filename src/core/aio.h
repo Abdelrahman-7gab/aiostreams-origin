@@ -158,6 +158,7 @@ typedef struct {
     char *title;        /* aiostreams.name: left column of the AIOStreams stream list (multi-line) */
     char *description;  /* aiostreams.description: right column (multi-line) */
     char *path, *container, *addon, *service, *release, *resolution;
+    char *binge_group;  /* aiostreams.bingeGroup: next-episode autoplay carries on with the same group */
     long long size, bitrate, runtime_ticks;
     int cached;         /* -1 unknown */
     int placeholder;    /* a notice ("No streams found", an addon error): show, don't play */

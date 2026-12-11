@@ -11,6 +11,7 @@ typedef struct Screen {
   void (*enter)(void);              /* may be NULL */
   void (*leave)(void);              /* may be NULL */
   void (*text)(const char *utf8);   /* typed text (the Mac preview's keyboard); may be NULL */
+  void (*keyup)(int k);             /* a key let go (hold-to-act: OK held 500 ms); may be NULL */
 } Screen;
 
 void screen_push(const Screen *s);

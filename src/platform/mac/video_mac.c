@@ -10,7 +10,7 @@
 static VidState st = VID_IDLE; static double t0, pos, dur = 5400; static int live, fails, cur, curTxt = -1; static float rate = 1;
 static double now(void) { return SDL_GetTicks() / 1000.0; }
 int video_init(void) { if (getenv("AIO_VID_DUR")) dur = atof(getenv("AIO_VID_DUR")); return 1; }
-void video_load(const char *u) { video_init(); st = VID_LOADING; t0 = now() + 1.2; pos = 0; live = 0; fails = u && strstr(u, "fail"); fprintf(stderr, "[video] load %s\n", u ? u : ""); }
+void video_load(const char *u) { video_init(); st = VID_LOADING; t0 = now() + 1.2; pos = 0; live = 0; fails = u && strstr(u, "fail"); fprintf(stderr, "[video] load %.*s\n", u ? (int)strcspn(u, "?") : 0, u ? u : ""); /* no query: it carries the ApiKey */ }
 void video_unload(void) { st = VID_IDLE; live = 0; }
 void video_play(void) { if (st == VID_PAUSED) { st = VID_PLAYING; t0 = now() - pos / rate; } }
 void video_pause(void) { if (st == VID_PLAYING) st = VID_PAUSED; }

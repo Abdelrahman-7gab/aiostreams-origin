@@ -1066,7 +1066,7 @@ void aio_streams_free(AioStreams *st)
     for (int i = 0; i < st->count; i++) {
         AioSource *x = &st->sources[i];
         char **f[] = {&x->id, &x->name, &x->title, &x->description, &x->path, &x->container, &x->addon,
-                      &x->service, &x->release, &x->resolution};
+                      &x->service, &x->release, &x->resolution, &x->binge_group};
         for (size_t k = 0; k < sizeof f / sizeof *f; k++) free(*f[k]);
         for (int k = 0; k < x->track_count; k++) track_free(&x->tracks[k]);
         free(x->tracks);
@@ -1100,6 +1100,7 @@ static void parse_source(const AioSession *s, const cJSON *o, AioSource *x)
     x->service = sdup(jstr(ext, "service"));
     x->release = sdup(jstr(ext, "release"));
     x->resolution = sdup(jstr(ext, "resolution"));
+    x->binge_group = sdup(jstr(ext, "bingeGroup"));
     x->size = (long long)jnum(o, "Size", jnum(ext, "size", 0));
     x->bitrate = (long long)jnum(o, "Bitrate", 0);
     x->runtime_ticks = (long long)jnum(o, "RunTimeTicks", 0);

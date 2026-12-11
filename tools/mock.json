@@ -1,0 +1,1032 @@
+{
+ "info": {
+  "Id": "mock-server",
+  "ServerName": "Mock AIOStreams",
+  "Version": "10.10.0",
+  "aiostreams": {
+   "version": "2.39.0",
+   "features": {
+    "configSignIn": 1,
+    "users": 1,
+    "versions": 1,
+    "history": 1,
+    "refreshVersions": 1
+   },
+   "pinSignIn": true
+  }
+ },
+ "publicUsers": [],
+ "profiles": [
+  {
+   "user": {
+    "Id": "u1",
+    "Name": "Mona"
+   },
+   "needs": null
+  },
+  {
+   "user": {
+    "Id": "u2",
+    "Name": "Karim"
+   },
+   "needs": "pin"
+  },
+  {
+   "user": {
+    "Id": "u3",
+    "Name": "Kids"
+   },
+   "needs": null
+  }
+ ],
+ "views": [
+  {
+   "Id": "v-movies",
+   "Name": "Movies",
+   "Type": "CollectionFolder",
+   "CollectionType": "movies",
+   "ImageTags": {}
+  },
+  {
+   "Id": "v-shows",
+   "Name": "Shows",
+   "Type": "CollectionFolder",
+   "CollectionType": "tvshows",
+   "ImageTags": {}
+  }
+ ],
+ "items": [
+  {
+   "Id": "m01",
+   "Name": "The Copper Orchard",
+   "Type": "Movie",
+   "ProductionYear": 2024,
+   "OfficialRating": "PG-13",
+   "RunTimeTicks": 64800000000,
+   "CommunityRating": 7.1,
+   "Overview": "An orchard keeper discovers that the copper trees on her land ring like bells before every storm.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm01"
+   },
+   "BackdropImageTags": [
+    "bm01"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 46000000000,
+    "IsFavorite": false,
+    "PlayedPercentage": 71,
+    "LastPlayedDate": "2026-12-10T20:00:00Z"
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2024-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m02",
+   "Name": "Paper Satellites",
+   "Type": "Movie",
+   "ProductionYear": 2023,
+   "OfficialRating": "PG",
+   "RunTimeTicks": 72000000000,
+   "CommunityRating": 6.8,
+   "Overview": "Two teenagers build a satellite out of paper and launch it with a weather balloon. (Its first version fails on purpose: fallback test.)",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm02"
+   },
+   "BackdropImageTags": [
+    "bm02"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2023-03-01T00:00:00Z",
+   "_streams": "fail"
+  },
+  {
+   "Id": "m03",
+   "Name": "Glasswing",
+   "Type": "Movie",
+   "ProductionYear": 2025,
+   "OfficialRating": "R",
+   "RunTimeTicks": 59400000000,
+   "CommunityRating": 7.9,
+   "Overview": "A glassblower is hired to repair a cathedral window that shows a different saint every morning.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm03"
+   },
+   "BackdropImageTags": [
+    "bm03"
+   ],
+   "UserData": {
+    "Played": true,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2025-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m04",
+   "Name": "Northbound Static",
+   "Type": "Movie",
+   "ProductionYear": 2022,
+   "OfficialRating": "TV-MA",
+   "RunTimeTicks": 63000000000,
+   "CommunityRating": 6.2,
+   "Overview": "A radio host keeps receiving calls from a town that was evacuated thirty years ago.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm04"
+   },
+   "BackdropImageTags": [
+    "bm04"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2022-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m05",
+   "Name": "The Quiet Engines",
+   "Type": "Movie",
+   "ProductionYear": 2021,
+   "OfficialRating": "PG-13",
+   "RunTimeTicks": 69000000000,
+   "CommunityRating": 7.4,
+   "Overview": "A retired train driver takes one last run through the mountains.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm05"
+   },
+   "BackdropImageTags": [
+    "bm05"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": true
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2021-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m06",
+   "Name": "Saltmarsh",
+   "Type": "Movie",
+   "ProductionYear": 2024,
+   "OfficialRating": "R",
+   "RunTimeTicks": 57000000000,
+   "CommunityRating": 6.9,
+   "Overview": "Birdwatchers on a tidal island find something nesting that should not exist.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm06"
+   },
+   "BackdropImageTags": [
+    "bm06"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2024-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m07",
+   "Name": "Lantern Season",
+   "Type": "Movie",
+   "ProductionYear": 2020,
+   "OfficialRating": "PG",
+   "RunTimeTicks": 60000000000,
+   "CommunityRating": 7.0,
+   "Overview": "A lantern maker and her daughter prepare for the festival that saved their town.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm07"
+   },
+   "BackdropImageTags": [
+    "bm07"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2020-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m08",
+   "Name": "Halfway Light",
+   "Type": "Movie",
+   "ProductionYear": 2023,
+   "OfficialRating": "PG-13",
+   "RunTimeTicks": 66000000000,
+   "CommunityRating": 6.5,
+   "Overview": "A lighthouse keeper's log predicts shipwrecks a week before they happen.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm08"
+   },
+   "BackdropImageTags": [
+    "bm08"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2023-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m09",
+   "Name": "Ninth Floor",
+   "Type": "Movie",
+   "ProductionYear": 2025,
+   "OfficialRating": "TV-14",
+   "RunTimeTicks": 54000000000,
+   "CommunityRating": 6.1,
+   "Overview": "An elevator in a quiet office building stops at a floor that is not there.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm09"
+   },
+   "BackdropImageTags": [
+    "bm09"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2025-03-01T00:00:00Z"
+  },
+  {
+   "Id": "m10",
+   "Name": "Orchid Protocol",
+   "Type": "Movie",
+   "ProductionYear": 2022,
+   "OfficialRating": "R",
+   "RunTimeTicks": 75000000000,
+   "CommunityRating": 7.6,
+   "Overview": "A botanist is recruited to smuggle a single flower across a closed border.",
+   "Genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "ImageTags": {
+    "Primary": "tm10"
+   },
+   "BackdropImageTags": [
+    "bm10"
+   ],
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0,
+    "IsFavorite": false
+   },
+   "_view": "v-movies",
+   "PremiereDate": "2022-03-01T00:00:00Z"
+  },
+  {
+   "Id": "s01",
+   "Name": "Hollow Meridian",
+   "Type": "Series",
+   "ProductionYear": 2025,
+   "OfficialRating": "TV-14",
+   "CommunityRating": 8.4,
+   "Overview": "A cartographer on a remote research station finds that the coastline on her maps redraws itself every night.",
+   "Genres": [
+    "Mystery",
+    "Drama",
+    "Sci-Fi"
+   ],
+   "ImageTags": {
+    "Primary": "ts01"
+   },
+   "BackdropImageTags": [
+    "bs01"
+   ],
+   "UserData": {
+    "Played": false,
+    "IsFavorite": false
+   },
+   "_view": "v-shows",
+   "PremiereDate": "2025-01-10T00:00:00Z"
+  },
+  {
+   "Id": "s01-s1",
+   "Name": "Season 1",
+   "Type": "Season",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "IndexNumber": 1,
+   "ImageTags": {
+    "Primary": "ts01-s1"
+   },
+   "UserData": {
+    "Played": false
+   }
+  },
+  {
+   "Id": "s01e101",
+   "Name": "Dead Reckoning",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s1",
+   "IndexNumber": 1,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 30600000000,
+   "Overview": "Episode 1 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e101"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2025-03-07T00:00:00Z",
+   "UserData": {
+    "Played": true,
+    "PlaybackPositionTicks": 0,
+    "LastPlayedDate": "2026-12-08T21:00:00Z"
+   }
+  },
+  {
+   "Id": "s01e102",
+   "Name": "The Second Shoreline",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s1",
+   "IndexNumber": 2,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 31200000000,
+   "Overview": "Episode 2 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e102"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2025-03-14T00:00:00Z",
+   "UserData": {
+    "Played": true,
+    "PlaybackPositionTicks": 0,
+    "LastPlayedDate": "2026-12-08T21:00:00Z"
+   }
+  },
+  {
+   "Id": "s01e103",
+   "Name": "The Lantern Room",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s1",
+   "IndexNumber": 3,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 31800000000,
+   "Overview": "Episode 3 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e103"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2025-03-21T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 11000000000,
+    "PlayedPercentage": 36,
+    "LastPlayedDate": "2026-12-11T19:00:00Z"
+   }
+  },
+  {
+   "Id": "s01e104",
+   "Name": "Isobars",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s1",
+   "IndexNumber": 4,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 32400000000,
+   "Overview": "Episode 4 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e104"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2025-03-28T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   },
+   "_streams": "b"
+  },
+  {
+   "Id": "s01e105",
+   "Name": "What the Tide Keeps",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s1",
+   "IndexNumber": 5,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 33000000000,
+   "Overview": "Episode 5 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e105"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2025-03-35T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  },
+  {
+   "Id": "s01-s2",
+   "Name": "Season 2",
+   "Type": "Season",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "IndexNumber": 2,
+   "ImageTags": {
+    "Primary": "ts01-s2"
+   },
+   "UserData": {
+    "Played": false
+   }
+  },
+  {
+   "Id": "s01e201",
+   "Name": "Low Water",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s2",
+   "IndexNumber": 1,
+   "ParentIndexNumber": 2,
+   "RunTimeTicks": 30600000000,
+   "Overview": "Episode 1 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e201"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2026-03-07T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  },
+  {
+   "Id": "s01e202",
+   "Name": "Soundings",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s2",
+   "IndexNumber": 2,
+   "ParentIndexNumber": 2,
+   "RunTimeTicks": 31200000000,
+   "Overview": "Episode 2 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e202"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2026-03-14T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  },
+  {
+   "Id": "s01e203",
+   "Name": "The Far Buoy",
+   "Type": "Episode",
+   "SeriesId": "s01",
+   "SeriesName": "Hollow Meridian",
+   "SeasonId": "s01-s2",
+   "IndexNumber": 3,
+   "ParentIndexNumber": 2,
+   "RunTimeTicks": 31800000000,
+   "Overview": "Episode 3 of Hollow Meridian.",
+   "ImageTags": {
+    "Primary": "ts01e203"
+   },
+   "SeriesPrimaryImageTag": "ts01",
+   "ParentBackdropItemId": "s01",
+   "ParentBackdropImageTags": [
+    "bs01"
+   ],
+   "PremiereDate": "2026-03-21T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  },
+  {
+   "Id": "s02",
+   "Name": "Low Tide Signal",
+   "Type": "Series",
+   "ProductionYear": 2023,
+   "OfficialRating": "TV-MA",
+   "CommunityRating": 7.7,
+   "Overview": "A ham radio operator picks up a distress call that repeats every low tide.",
+   "Genres": [
+    "Mystery",
+    "Drama",
+    "Sci-Fi"
+   ],
+   "ImageTags": {
+    "Primary": "ts02"
+   },
+   "BackdropImageTags": [
+    "bs02"
+   ],
+   "UserData": {
+    "Played": false,
+    "IsFavorite": false
+   },
+   "_view": "v-shows",
+   "PremiereDate": "2023-01-10T00:00:00Z"
+  },
+  {
+   "Id": "s02-s1",
+   "Name": "Season 1",
+   "Type": "Season",
+   "SeriesId": "s02",
+   "SeriesName": "Low Tide Signal",
+   "IndexNumber": 1,
+   "ImageTags": {
+    "Primary": "ts02-s1"
+   },
+   "UserData": {
+    "Played": false
+   }
+  },
+  {
+   "Id": "s02e101",
+   "Name": "Static",
+   "Type": "Episode",
+   "SeriesId": "s02",
+   "SeriesName": "Low Tide Signal",
+   "SeasonId": "s02-s1",
+   "IndexNumber": 1,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 30600000000,
+   "Overview": "Episode 1 of Low Tide Signal.",
+   "ImageTags": {
+    "Primary": "ts02e101"
+   },
+   "SeriesPrimaryImageTag": "ts02",
+   "ParentBackdropItemId": "s02",
+   "ParentBackdropImageTags": [
+    "bs02"
+   ],
+   "PremiereDate": "2023-03-07T00:00:00Z",
+   "UserData": {
+    "Played": true,
+    "PlaybackPositionTicks": 0,
+    "LastPlayedDate": "2026-12-09T21:00:00Z"
+   }
+  },
+  {
+   "Id": "s02e102",
+   "Name": "Second Call",
+   "Type": "Episode",
+   "SeriesId": "s02",
+   "SeriesName": "Low Tide Signal",
+   "SeasonId": "s02-s1",
+   "IndexNumber": 2,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 31200000000,
+   "Overview": "Episode 2 of Low Tide Signal.",
+   "ImageTags": {
+    "Primary": "ts02e102"
+   },
+   "SeriesPrimaryImageTag": "ts02",
+   "ParentBackdropItemId": "s02",
+   "ParentBackdropImageTags": [
+    "bs02"
+   ],
+   "PremiereDate": "2023-03-14T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   },
+   "_nextup": true
+  },
+  {
+   "Id": "s02e103",
+   "Name": "The Breakwater",
+   "Type": "Episode",
+   "SeriesId": "s02",
+   "SeriesName": "Low Tide Signal",
+   "SeasonId": "s02-s1",
+   "IndexNumber": 3,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 31800000000,
+   "Overview": "Episode 3 of Low Tide Signal.",
+   "ImageTags": {
+    "Primary": "ts02e103"
+   },
+   "SeriesPrimaryImageTag": "ts02",
+   "ParentBackdropItemId": "s02",
+   "ParentBackdropImageTags": [
+    "bs02"
+   ],
+   "PremiereDate": "2023-03-21T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  },
+  {
+   "Id": "s03",
+   "Name": "Paper Lanterns",
+   "Type": "Series",
+   "ProductionYear": 2024,
+   "OfficialRating": "TV-PG",
+   "CommunityRating": 7.2,
+   "Overview": "Four friends run a night market for one summer.",
+   "Genres": [
+    "Mystery",
+    "Drama",
+    "Sci-Fi"
+   ],
+   "ImageTags": {
+    "Primary": "ts03"
+   },
+   "BackdropImageTags": [
+    "bs03"
+   ],
+   "UserData": {
+    "Played": false,
+    "IsFavorite": false
+   },
+   "_view": "v-shows",
+   "PremiereDate": "2024-01-10T00:00:00Z"
+  },
+  {
+   "Id": "s03-s1",
+   "Name": "Season 1",
+   "Type": "Season",
+   "SeriesId": "s03",
+   "SeriesName": "Paper Lanterns",
+   "IndexNumber": 1,
+   "ImageTags": {
+    "Primary": "ts03-s1"
+   },
+   "UserData": {
+    "Played": false
+   }
+  },
+  {
+   "Id": "s03e101",
+   "Name": "Opening Night",
+   "Type": "Episode",
+   "SeriesId": "s03",
+   "SeriesName": "Paper Lanterns",
+   "SeasonId": "s03-s1",
+   "IndexNumber": 1,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 30600000000,
+   "Overview": "Episode 1 of Paper Lanterns.",
+   "ImageTags": {
+    "Primary": "ts03e101"
+   },
+   "SeriesPrimaryImageTag": "ts03",
+   "ParentBackdropItemId": "s03",
+   "ParentBackdropImageTags": [
+    "bs03"
+   ],
+   "PremiereDate": "2024-03-07T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  },
+  {
+   "Id": "s03e102",
+   "Name": "Rain Check",
+   "Type": "Episode",
+   "SeriesId": "s03",
+   "SeriesName": "Paper Lanterns",
+   "SeasonId": "s03-s1",
+   "IndexNumber": 2,
+   "ParentIndexNumber": 1,
+   "RunTimeTicks": 31200000000,
+   "Overview": "Episode 2 of Paper Lanterns.",
+   "ImageTags": {
+    "Primary": "ts03e102"
+   },
+   "SeriesPrimaryImageTag": "ts03",
+   "ParentBackdropItemId": "s03",
+   "ParentBackdropImageTags": [
+    "bs03"
+   ],
+   "PremiereDate": "2024-03-14T00:00:00Z",
+   "UserData": {
+    "Played": false,
+    "PlaybackPositionTicks": 0
+   }
+  }
+ ],
+ "streams": {
+  "default": [
+   {
+    "Id": "v4k",
+    "Name": "Lumen 2160p",
+    "Path": "http://mock.aio/video/v4k.mkv",
+    "Container": "mkv",
+    "Size": 19756849561,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v4k",
+     "name": "2160p ⚡\nLumen",
+     "description": "Mock.Title.2160p.WEB-DL.DV.HDR10P.DDP5.1.Atmos.H265-NIMBUS.mkv\nDolby Vision · HDR10+ · Atmos · HEVC",
+     "addon": "Lumen",
+     "service": "realdebrid",
+     "release": "NIMBUS",
+     "resolution": "2160p",
+     "cached": true,
+     "size": 19756849561,
+     "bingeGroup": "Lumen|2160p"
+    }
+   },
+   {
+    "Id": "v1080",
+    "Name": "Harbor 1080p",
+    "Path": "http://mock.aio/video/v1080.mkv",
+    "Container": "mkv",
+    "Size": 4509715660,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v1080",
+     "name": "1080p ⚡\nHarbor",
+     "description": "Mock.Title.1080p.WEB-DL.DDP5.1.H.264-FERN.mkv\nWEB-DL · DD+ 5.1 · H.264",
+     "addon": "Harbor",
+     "service": "torbox",
+     "release": "FERN",
+     "resolution": "1080p",
+     "cached": true,
+     "size": 4509715660,
+     "bingeGroup": "Harbor|1080p"
+    }
+   },
+   {
+    "Id": "v720",
+    "Name": "Kestrel 720p",
+    "Path": "http://mock.aio/video/v720.mkv",
+    "Container": "mkv",
+    "Size": 1181116006,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v720",
+     "name": "720p ⏳\nKestrel",
+     "description": "Mock.Title.720p.WEB.h264-SPARROW.mkv\nWEB · AAC 2.0",
+     "addon": "Kestrel",
+     "service": "realdebrid",
+     "release": "SPARROW",
+     "resolution": "720p",
+     "cached": false,
+     "size": 1181116006,
+     "bingeGroup": "Kestrel|720p"
+    }
+   },
+   {
+    "Id": "note1",
+    "Name": "Saltbox: no results",
+    "Type": "Placeholder",
+    "aiostreams": {
+     "id": "note1",
+     "name": "Saltbox",
+     "description": "No streams found for this title"
+    }
+   }
+  ],
+  "fail": [
+   {
+    "Id": "vfail",
+    "Name": "Lumen 2160p",
+    "Path": "http://mock.aio/video/fail.mkv",
+    "Container": "mkv",
+    "Size": 21474836480,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "vfail",
+     "name": "2160p ⚡\nLumen",
+     "description": "Mock.Title.2160p.BROKEN.mkv\nThis version fails to start (fallback test)",
+     "addon": "Lumen",
+     "service": "realdebrid",
+     "release": "BROKEN",
+     "resolution": "2160p",
+     "cached": true,
+     "size": 21474836480,
+     "bingeGroup": "Lumen|2160p"
+    }
+   },
+   {
+    "Id": "v4k",
+    "Name": "Lumen 2160p",
+    "Path": "http://mock.aio/video/v4k.mkv",
+    "Container": "mkv",
+    "Size": 19756849561,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v4k",
+     "name": "2160p ⚡\nLumen",
+     "description": "Mock.Title.2160p.WEB-DL.DV.HDR10P.DDP5.1.Atmos.H265-NIMBUS.mkv\nDolby Vision · HDR10+ · Atmos · HEVC",
+     "addon": "Lumen",
+     "service": "realdebrid",
+     "release": "NIMBUS",
+     "resolution": "2160p",
+     "cached": true,
+     "size": 19756849561,
+     "bingeGroup": "Lumen|2160p"
+    }
+   },
+   {
+    "Id": "v1080",
+    "Name": "Harbor 1080p",
+    "Path": "http://mock.aio/video/v1080.mkv",
+    "Container": "mkv",
+    "Size": 4509715660,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v1080",
+     "name": "1080p ⚡\nHarbor",
+     "description": "Mock.Title.1080p.WEB-DL.DDP5.1.H.264-FERN.mkv\nWEB-DL · DD+ 5.1 · H.264",
+     "addon": "Harbor",
+     "service": "torbox",
+     "release": "FERN",
+     "resolution": "1080p",
+     "cached": true,
+     "size": 4509715660,
+     "bingeGroup": "Harbor|1080p"
+    }
+   },
+   {
+    "Id": "v720",
+    "Name": "Kestrel 720p",
+    "Path": "http://mock.aio/video/v720.mkv",
+    "Container": "mkv",
+    "Size": 1181116006,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v720",
+     "name": "720p ⏳\nKestrel",
+     "description": "Mock.Title.720p.WEB.h264-SPARROW.mkv\nWEB · AAC 2.0",
+     "addon": "Kestrel",
+     "service": "realdebrid",
+     "release": "SPARROW",
+     "resolution": "720p",
+     "cached": false,
+     "size": 1181116006,
+     "bingeGroup": "Kestrel|720p"
+    }
+   },
+   {
+    "Id": "note1",
+    "Name": "Saltbox: no results",
+    "Type": "Placeholder",
+    "aiostreams": {
+     "id": "note1",
+     "name": "Saltbox",
+     "description": "No streams found for this title"
+    }
+   }
+  ],
+  "b": [
+   {
+    "Id": "v1080",
+    "Name": "Harbor 1080p",
+    "Path": "http://mock.aio/video/v1080.mkv",
+    "Container": "mkv",
+    "Size": 4509715660,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v1080",
+     "name": "1080p ⚡\nHarbor",
+     "description": "Mock.Title.1080p.WEB-DL.DDP5.1.H.264-FERN.mkv\nWEB-DL · DD+ 5.1 · H.264",
+     "addon": "Harbor",
+     "service": "torbox",
+     "release": "FERN",
+     "resolution": "1080p",
+     "cached": true,
+     "size": 4509715660,
+     "bingeGroup": "Harbor|1080p"
+    }
+   },
+   {
+    "Id": "v4k",
+    "Name": "Lumen 2160p",
+    "Path": "http://mock.aio/video/v4k.mkv",
+    "Container": "mkv",
+    "Size": 19756849561,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v4k",
+     "name": "2160p ⚡\nLumen",
+     "description": "Mock.Title.2160p.WEB-DL.DV.HDR10P.DDP5.1.Atmos.H265-NIMBUS.mkv\nDolby Vision · HDR10+ · Atmos · HEVC",
+     "addon": "Lumen",
+     "service": "realdebrid",
+     "release": "NIMBUS",
+     "resolution": "2160p",
+     "cached": true,
+     "size": 19756849561,
+     "bingeGroup": "Lumen|2160p"
+    }
+   },
+   {
+    "Id": "v720",
+    "Name": "Kestrel 720p",
+    "Path": "http://mock.aio/video/v720.mkv",
+    "Container": "mkv",
+    "Size": 1181116006,
+    "RunTimeTicks": 32000000000,
+    "aiostreams": {
+     "id": "v720",
+     "name": "720p ⏳\nKestrel",
+     "description": "Mock.Title.720p.WEB.h264-SPARROW.mkv\nWEB · AAC 2.0",
+     "addon": "Kestrel",
+     "service": "realdebrid",
+     "release": "SPARROW",
+     "resolution": "720p",
+     "cached": false,
+     "size": 1181116006,
+     "bingeGroup": "Kestrel|720p"
+    }
+   }
+  ]
+ },
+ "config": {
+  "EnableNextEpisodeAutoPlay": true,
+  "PlayDefaultAudioTrack": true,
+  "SubtitleMode": "Default"
+ }
+}

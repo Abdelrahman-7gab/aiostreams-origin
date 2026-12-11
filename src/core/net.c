@@ -104,7 +104,10 @@ static size_t on_data(char *p, size_t s, size_t n, void *ud) {
   memcpy(b->buf + b->len, p, add); b->len += add; b->buf[b->len] = 0; return add;
 }
 
+int mock_match(const char *url); /* core/mock.c: AIO_MOCK=1 answers for the host mock.aio */
+NetResp mock_request(const char *method, const char *url, const char *body, size_t body_len);
 NetResp net_request(const char *method, const char *url, const char *const *headers, const char *body, size_t body_len) {
+  if (mock_match(url)) return mock_request(method, url, body, body_len);
   NetResp r = { 0, NULL, 0, NULL };
   if (!curlOk || !url) return r;
   CURL *c = thread_handle(); if (!c) return r;
