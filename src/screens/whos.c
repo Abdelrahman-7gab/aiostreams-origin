@@ -186,7 +186,7 @@ static int key(int k) {
   if (W.mode == M_EDIT) {
     if (W.typing && !plat_text_input()) { /* the TV's keyboard: Back leaves it (a new profile: not made), its own key erases; Done with no name leaves too */
       int empty = 1; for (const char *q = W.name; *q; q++) if (*q != ' ') empty = 0;
-      if (k == K_BACK || (k == K_OK && W.osk.r == 4 && W.osk.c >= 3 && empty)) { if (W.isNew) edit_back(); else { start_text(0); const Profile *p = profiles_get(W.edId); if (p) snprintf(W.name, sizeof W.name, "%s", p->name); } return 1; }
+      if (k == K_BACK || (k == K_OK && osk_at_done(&W.osk) && empty)) { if (W.isNew) edit_back(); else { start_text(0); const Profile *p = profiles_get(W.edId); if (p) snprintf(W.name, sizeof W.name, "%s", p->name); } return 1; }
       if (k == K_OK && W.osk.r < 4 && cps(W.name) >= PROF_NAME_MAX) { nudge_start(&W.nudge, K_RIGHT); return 1; } /* (8 characters at most) */
       if (osk_key(&W.osk, k, W.name, 61) == 2) name_done(); return 1; }
     if (W.typing) { if (k == K_OK) name_done();

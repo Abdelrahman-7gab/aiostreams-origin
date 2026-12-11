@@ -111,6 +111,7 @@ static size_t on_size_data(char *p, size_t s, size_t n, void *ud) { (void)p; (vo
 #include <arpa/inet.h>
 #include <poll.h>
 #include <unistd.h>
+#include <netdb.h>
 static int ts_name(const char *h) { size_t n = strlen(h); return n > 7 && !strcasecmp(h + n - 7, ".ts.net"); }
 static int url_host(const char *url, char *host, size_t cap, int *port) { /* scheme://[user@]host[:port]/... */
   const char *p = strstr(url, "://"); if (!p) return 0; int https = !strncasecmp(url, "https", 5); p += 3;
@@ -118,14 +119,16 @@ static int url_host(const char *url, char *host, size_t cap, int *port) { /* sch
   const char *col = memchr(p, ':', (size_t)(end - p)); size_t hl = (size_t)((col ? col : end) - p); if (!hl || hl >= cap) return 0;
   memcpy(host, p, hl); host[hl] = 0; *port = col ? atoi(col + 1) : https ? 443 : 80; return 1;
 }
-static int dns_a(const char *host, char *ip, size_t cap, int *ttl) { /* one A question, UDP, 1.5 s */
+static int dns_a_at(const char *host, const char *srv, char *ip, size_t cap, int *ttl);
+static int dns_a(const char *host, char *ip, size_t cap, int *ttl) { return dns_a_at(host, NULL, ip, cap, ttl); }
+static int dns_a_at(const char *host, const char *srv, char *ip, size_t cap, int *ttl) { /* one A question, UDP, 1.5 s; srv NULL: Tailscale's resolver */
   unsigned char q[300]; size_t k = 0; unsigned id = (unsigned)SDL_GetTicks() & 0xffff;
   q[k++] = id >> 8; q[k++] = id & 255; q[k++] = 1; q[k++] = 0; q[k++] = 0; q[k++] = 1; for (int i = 0; i < 6; i++) q[k++] = 0; /* recursion desired, one question */
   for (const char *l = host; *l; ) { const char *d = strchr(l, '.'); size_t n = d ? (size_t)(d - l) : strlen(l); if (!n || n > 63 || k + n + 6 > sizeof q) return 0; q[k++] = (unsigned char)n; memcpy(q + k, l, n); k += n; l += n; if (*l == '.') l++; }
   q[k++] = 0; q[k++] = 0; q[k++] = 1; q[k++] = 0; q[k++] = 1;
   int s = socket(AF_INET, SOCK_DGRAM, 0); if (s < 0) return 0;
   struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(53); inet_pton(AF_INET, "100.100.100.100", &a.sin_addr);
-  { const char *t = getenv("SB_TS_DNS"); char ta[64]; int tp = 53; if (t && sscanf(t, "%63[^:]:%d", ta, &tp) >= 1) { inet_pton(AF_INET, ta, &a.sin_addr); a.sin_port = htons((unsigned short)tp); } } /* SB_TS_DNS=127.0.0.1:5353: development, another resolver */
+  if (srv) inet_pton(AF_INET, srv, &a.sin_addr); else { const char *t = getenv("SB_TS_DNS"); char ta[64]; int tp = 53; if (t && sscanf(t, "%63[^:]:%d", ta, &tp) >= 1) { inet_pton(AF_INET, ta, &a.sin_addr); a.sin_port = htons((unsigned short)tp); } } /* SB_TS_DNS=127.0.0.1:5353: development, another resolver */
   unsigned char r[1500]; ssize_t got = -1;
   if (sendto(s, q, k, 0, (struct sockaddr *)&a, sizeof a) == (ssize_t)k) { struct pollfd pf = { s, POLLIN, 0 }; if (poll(&pf, 1, 1500) == 1) got = recv(s, r, sizeof r, 0); }
   close(s); if (got < 12 || r[0] != q[0] || r[1] != q[1] || (r[3] & 15)) return 0;
@@ -490,6 +493,35 @@ int net_pipe_sync_ct(const char *url, const char *headers, int head, NetHdrSink 
   CURLcode rc = f_easy_perform(c); long code = 0; f_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code); f_easy_cleanup(c); if (sl) f_slist_free_all(sl); free(hd); if (pin) f_slist_free_all(pin); log_fail(rc, url);
   if (x.stopped) return -1;
   return rc == CURLE_OK ? (int)code : 0;
+}
+
+/* diagnosis (the IPTV build's launch parameter "iptvProbe"): where a link leads, hop by hop, and whether this TV can
+   follow it; no name, address or path is logged, only what kind each is and what answered */
+typedef struct { unsigned char b[16]; size_t n; } ProbeHead;
+static size_t probe_head(char *p, size_t s, size_t n, void *ud) { ProbeHead *h = ud; size_t l = s * n, k = l < sizeof h->b - h->n ? l : sizeof h->b - h->n; memcpy(h->b + h->n, p, k); h->n += k; return h->n >= sizeof h->b ? 0 : l; }
+static const char *probe_kind(const ProbeHead *h) {
+  if (!h->n) return "no body"; const unsigned char *b = h->b;
+  if (b[0] == 0x47) return "MPEG-TS"; if (h->n >= 7 && !memcmp(b, "#EXTM3U", 7)) return "a playlist"; if (h->n >= 4 && b[0] == 0x1a && b[1] == 0x45 && b[2] == 0xdf && b[3] == 0xa3) return "Matroska";
+  if (h->n >= 8 && !memcmp(b + 4, "ftyp", 4)) return "MP4"; if (h->n >= 3 && b[0] == 0xff && b[1] == 0xd8) return "JPEG"; if (h->n >= 4 && !memcmp(b + 1, "PNG", 3)) return "PNG";
+  if (h->n >= 4 && !memcmp(b, "RIFF", 4)) return "WebP"; if (b[0] == '<' || b[0] == '{') return "text (a page or an error)"; return "something else"; }
+void net_probe(const char *tag, const char *url) {
+  if (!f_easy_init && !resolve()) return;
+  char cur[SB_URL_MAX]; snprintf(cur, sizeof cur, "%s", url);
+  for (int hop = 0; hop < 6; hop++) {
+    char host[256], ip1[16] = "", ip8[16] = ""; int port = 0, ttl = 0; if (!url_host(cur, host, sizeof host, &port)) { fprintf(stderr, "[probe] %s hop %d: no host in the link\n", tag, hop); return; }
+    struct in_addr ia; int lit = inet_pton(AF_INET, host, &ia) == 1 || strchr(host, ':');
+    struct addrinfo hints, *ai = NULL; memset(&hints, 0, sizeof hints); hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM; int sys = getaddrinfo(host, NULL, &hints, &ai) == 0; if (ai) freeaddrinfo(ai);
+    int c1 = lit ? 0 : dns_a_at(host, "1.1.1.1", ip1, sizeof ip1, &ttl), c8 = lit ? 0 : dns_a_at(host, "8.8.8.8", ip8, sizeof ip8, &ttl);
+    CURL *c = f_easy_init(); if (!c) return; ProbeHead h; memset(&h, 0, sizeof h); struct curl_slist *pin = NULL; char e[300];
+    if (!lit && !sys && (c1 || c8)) { snprintf(e, sizeof e, "%s:%d:%s", host, port, c1 ? ip1 : ip8); pin = f_slist_append(NULL, e); f_easy_setopt(c, CURLOPT_RESOLVE, pin); }
+    f_easy_setopt(c, CURLOPT_URL, cur); f_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 0L); f_easy_setopt(c, CURLOPT_NOSIGNAL, 1L); f_easy_setopt(c, CURLOPT_CONNECTTIMEOUT_MS, 5000L); f_easy_setopt(c, CURLOPT_TIMEOUT_MS, 12000L);
+    f_easy_setopt(c, CURLOPT_USERAGENT, "Mozilla/5.0 (Web0S; Linux) AIOStreams-webOS"); f_easy_setopt(c, CURLOPT_WRITEFUNCTION, probe_head); f_easy_setopt(c, CURLOPT_WRITEDATA, &h); if (caPath[0]) f_easy_setopt(c, CURLOPT_CAINFO, caPath);
+    double t0 = SDL_GetTicks(); CURLcode rc = f_easy_perform(c); long code = 0; char *loc = NULL; f_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code); f_easy_getinfo(c, CURLINFO_REDIRECT_URL, &loc);
+    fprintf(stderr, "[probe] %s hop %d: %s, %s, port %d · this TV's lookup %s · 1.1.1.1 %s · 8.8.8.8 %s%s · %s %ld, %s (%.0f ms)\n", tag, hop, !strncmp(cur, "https", 5) ? "https" : "http",
+            lit ? "an IP address" : "a name", port, lit ? "-" : sys ? "found" : "FAILED", lit ? "-" : c1 ? "found" : "no", lit ? "-" : c8 ? "found" : "no", pin ? " · asked at 1.1.1.1's address" : "",
+            rc == CURLE_OK || rc == CURLE_WRITE_ERROR ? "HTTP" : "no answer, curl", rc == CURLE_OK || rc == CURLE_WRITE_ERROR ? code : (long)rc, probe_kind(&h), SDL_GetTicks() - t0);
+    int next = loc && code >= 300 && code < 400; if (next) snprintf(cur, sizeof cur, "%s", loc);
+    f_easy_cleanup(c); if (pin) f_slist_free_all(pin); if (!next) return; }
 }
 
 /* ---- ranged reads ---------------------------------------------------------------------------- */

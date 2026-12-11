@@ -394,6 +394,21 @@ int iptvaddon_serve(const char *url, char **body, size_t *len) {
   memset(&c, 0, sizeof c);
   if (o) { *body = cJSON_PrintUnformatted(o); cJSON_Delete(o); *len = *body ? strlen(*body) : 0; }
   return o ? st : st == 200 ? 404 : st; }
+/* diagnosis (launch parameter "iptvProbe"): a few channels', films' and posters' links followed hop by hop ([probe] lines,
+   kinds only: net_probe) */
+static void probe_work(void *ud) { (void)ud;
+  char (*u)[1400] = calloc(16, sizeof *u); const char *tag[16]; int n = 0; if (!u) return;
+  pthread_mutex_lock(&mu); conf_read_locked(); if (confOk > 0 && !db) db = cache_read(conf_sig(&conf));
+  if (db && conf.type == IPTV_XTREAM) { char b[600], us[400], pw[400]; base_of(&conf, b, sizeof b); enc(conf.user, us, sizeof us); enc(conf.pass, pw, sizeof pw);
+    for (int i = 0; i < 2 && i < db->e[K_LIVE].n; i++) { const Ent *e = &db->e[K_LIVE].v[i * (db->e[K_LIVE].n / 2)];
+      snprintf(u[n], sizeof u[n], "%s/live/%s/%s/%d.m3u8", b, us, pw, e->num); tag[n++] = "channel (HLS)"; snprintf(u[n], sizeof u[n], "%s/live/%s/%s/%d.ts", b, us, pw, e->num); tag[n++] = "channel (TS)"; }
+    for (int i = 0; i < 2 && i < db->e[K_VOD].n; i++) { const Ent *e = &db->e[K_VOD].v[i * (db->e[K_VOD].n / 2)]; snprintf(u[n], sizeof u[n], "%s/movie/%s/%s/%d.%s", b, us, pw, e->num, ext_ok(S(db, e->extra))); tag[n++] = "film"; } }
+  if (db) { static const char *const T[3] = { "channel logo", "film poster", "series poster" };
+    for (int k = 0; k < 3; k++) for (int i = 0, got = 0; i < db->e[k].n && got < 2 && n < 16; i++) { const char *ic = S(db, db->e[k].v[i].icon); if (strncmp(ic, "http", 4)) continue; snprintf(u[n], sizeof u[n], "%s", ic); tag[n++] = T[k]; got++; i += db->e[k].n / 3; } }
+  pthread_mutex_unlock(&mu);
+  fprintf(stderr, "[probe] %d links to follow\n", n); for (int i = 0; i < n; i++) net_probe(tag[i], u[i]); fprintf(stderr, "[probe] done\n"); free(u); }
+static void probe_done(void *ud) { (void)ud; }
+void iptv_probe(void) { aio_bg(probe_work, probe_done, NULL); }
 #else
 typedef int iptv_compiled_out; /* (the plain build: no IPTV) */
 #endif

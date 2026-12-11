@@ -285,6 +285,7 @@ static int key(int k) {
   if (L.busy) { if (k == K_BACK) { L.gen++; L.busy = 0; if (L.st == ST_WHO && !L.nprof) back(); } return 1; } /* Back while waiting: give up the step */
   size_t cap; char *buf = field_buf(L.zone, &cap);
   if (L.editing && L.osk.open) { int r = osk_key(&L.osk, k, buf, cap);
+    if (r == 3) { osk_close(&L.osk); SDL_StartTextInput(); return 1; } /* the TV's own keyboard (other languages, a phone's typing): its text comes in text() */
     if (r == 2) { if (k == K_BACK) stop_typing(); else field_done(); } else if (!r && k == K_UP) stop_typing(); else if (r) L.err[0] = 0; return 1; } /* (Back on an empty field only puts the keyboard away) */
   if (L.editing) { /* the Mac's keyboard types; the remote's keys end it */
     if (k == K_BACK) { size_t n = strlen(buf); if (n) { n--; while (n && (buf[n] & 0xc0) == 0x80) n--; buf[n] = 0; } else stop_typing(); return 1; }
@@ -368,7 +369,8 @@ static float field(float x, float y, float w, int z, const char *ph, int secret)
   gfx_clip_push(x + 24, y, w - 48, LIN);
   if (shown[0]) text_draw(shown, rtl ? x + w - 26 + nx : x + 26 + sx + nx, y + 18 + ny, 28, 400, WHITE_A(255), 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
   else text_draw(T(ph), rtl ? x + w - 26 + nx : x + 26 + nx, y + 18 + ny, 28, 400, WHITE_A(133), 0, w - 52, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
-  if (foc && L.editing && ((int)(app_now() * 2) & 1)) gfx_rect((rtl ? x + w - 26 - tw - 3 : x + 26 + sx + tw + 2) + nx, y + 18 + 2 + ny, 3, text_line_height(28) - 4, WHITE_A(255));
+  float cw = tw; if (foc && L.editing && L.osk.open) { int at = osk_caret(&L.osk, v); char pre[400]; if (secret) { int n = 0; for (int i = 0; i < at; i++) if ((v[i] & 0xc0) != 0x80) n++; if (n > 120) n = 120; for (int i = 0; i < n; i++) memcpy(pre + i * 3, "\xe2\x80\xa2", 3); pre[n * 3] = 0; } else snprintf(pre, sizeof pre, "%.*s", at, v); cw = text_width(pre, 28, 400, 0); } /* (the caret where the keyboard's arrows put it) */
+  if (foc && L.editing && ((int)(app_now() * 2) & 1)) gfx_rect((rtl ? x + w - 26 - cw - 3 : x + 26 + sx + cw + 2) + nx, y + 18 + 2 + ny, 3, text_line_height(28) - 4, WHITE_A(255));
   gfx_clip_pop();
   return y + LIN + 16;
 }

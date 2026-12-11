@@ -68,7 +68,9 @@ static char launchLink[400]; /* #129: a title named at launch ("contentTarget": 
 #endif
 /* a launch's own parameters: webOS hands {"event":"launch",...,"parameters":{...}}; elsewhere (the Mac, a test) they are the object itself */
 static const cJSON *launch_obj(const cJSON *j) { const cJSON *p = cJSON_GetObjectItem(j, "parameters"); return cJSON_IsObject(p) ? p : j; }
+int app_iptv_probe;
 void app_launch_params(const char *json) {
+  if (json && strstr(json, "iptvProbe")) app_iptv_probe = 1; /* (the IPTV build: run once the app is up, main.c) */
   if (!SB_RELEASE && json && strstr(json, "devPlay")) { cJSON *j = cJSON_Parse(json); const cJSON *o = launch_obj(j); const char *u = js_str(o, "devPlay", ""), *t = js_str(o, "devTitle", ""); /* (a release build, tools/release.sh: never) */
     if ((!strncmp(u, "http://", 7) || !strncmp(u, "https://", 8)) && strlen(u) < sizeof app_dev_play) { snprintf(app_dev_title, sizeof app_dev_title, "%s", t); snprintf(app_dev_play, sizeof app_dev_play, "%s", u); fprintf(stderr, "[life] development: opened to play a stream\n"); } cJSON_Delete(j); }
   if (json && strstr(json, "contentTarget")) { cJSON *j = cJSON_Parse(json); const char *t = js_str(launch_obj(j), "contentTarget", ""); /* (webOS: inside "parameters"; #129 read only the top) */ /* (read as JSON: "\/" and the like as they are meant) */

@@ -15,4 +15,5 @@ void iptv_save_test(const IptvConf *c, void (*done)(int ok, int live, int vod, i
 void iptv_refresh(void);              /* the lists fetched again now (in the background) */
 int  iptv_counts(int *live, int *vod, int *ser); /* what is loaded: 1 loaded, 0 not (yet), -1 fetching */
 int  iptvaddon_serve(const char *url, char **body, size_t *len); /* on a net worker: status, malloc'd body */
+void iptv_probe(void);              /* diagnosis: launch parameter "iptvProbe" */
 #endif
