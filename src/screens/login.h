@@ -10,5 +10,8 @@ void login_backdrop_draw(void); /* the sign-in's whole background (its picture, 
 void login_glow_bake(void);   /* (in the tick) the glows, small, for the glass over them */
 GLuint login_glow_tex(void);  /* that picture (upside down, as targets are), 0 none */
 void login_finish(const char *ak); /* signed in (AIO filled and saved): the account comes down, then Home */
-void login_switch_profile(void);   /* Settings > Switch profile: who's watching, for the signed-in configuration */
+void login_switch_profile(void);
+#if SB_IPTV
+void login_iptv(void);            /* Settings > IPTV (the IPTV build): the provider's page */
+#endif   /* Settings > Switch profile: who's watching, for the signed-in configuration */
 #endif

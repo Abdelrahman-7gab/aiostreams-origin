@@ -22,7 +22,11 @@ int live_type(const char *type) { return type && (!strcmp(type, "tv") || !strcmp
 /* a channel kept small (thousands of them: a full card's fields would be megabytes), made into a card when it is used */
 static struct { CatalogDef def; LiveCh *ch; int n, cap, skip; } cats[MAXCAT]; /* skip: where the next page starts */ static int ncat; static unsigned catGen; static double catAt = -1e9;
 static double now_s(void) { return SDL_GetTicks() / 1000.0; }
+#if SB_IPTV
+#define MAXCH 4000 /* channels kept per catalog (an IPTV provider's category can be big: ~820 bytes each) */
+#else
 #define MAXCH 1000 /* channels kept per catalog */
+#endif
 static void ch_of(const Item *it, LiveCh *c) { snprintf(c->id, sizeof c->id, "%s", it->id); snprintf(c->type, sizeof c->type, "%s", it->type); snprintf(c->name, sizeof c->name, "%s", it->name);
   snprintf(c->logo, sizeof c->logo, "%s", it->logo); snprintf(c->poster, sizeof c->poster, "%s", it->poster[0] ? it->poster : it->background); }
 void live_item(const LiveCh *c, Item *it) { memset(it, 0, sizeof *it); snprintf(it->id, sizeof it->id, "%s", c->id); snprintf(it->type, sizeof it->type, "%s", c->type[0] ? c->type : "tv"); snprintf(it->name, sizeof it->name, "%s", c->name);

@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Chaînes, films et séries de votre fournisseur IPTV",
+ "Your IPTV provider": "Votre fournisseur IPTV",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "TV en direct, films et séries de votre fournisseur IPTV. Ce téléviseur les récupère lui-même, depuis votre connexion à la maison : les fournisseurs qui bloquent les serveurs cloud fonctionnent. Les informations restent sur ce téléviseur.",
+ "Source: Xtream Codes": "Source : Xtream Codes",
+ "Source: M3U playlist": "Source : playlist M3U",
+ "Server address": "Adresse du serveur",
+ "Playlist address (M3U)": "Adresse de la playlist (M3U)",
+ "EPG address (optional)": "Adresse EPG (facultatif)",
+ "Save and test": "Enregistrer et tester",
+ "Refresh now": "Actualiser",
+ "Remove": "Supprimer",
+ "Testing…": "Test…",
+ "Refreshing the lists…": "Actualisation des listes…",
+ "IPTV removed from this TV.": "IPTV supprimé de ce téléviseur.",
+ "Not set up yet.": "Pas encore configuré.",
+ "{n} series": "{n} séries",
+ "Could not reach the provider.": "Impossible de joindre le fournisseur.",
+ "Wrong user name or password.": "Nom d'utilisateur ou mot de passe incorrect.",
+ "That is not an Xtream Codes server (no user info).": "Ce n'est pas un serveur Xtream Codes (pas d'infos utilisateur).",
+ "That address is not an M3U playlist.": "Cette adresse n'est pas une playlist M3U.",
+ "The playlist has no entries.": "La playlist est vide."
+}

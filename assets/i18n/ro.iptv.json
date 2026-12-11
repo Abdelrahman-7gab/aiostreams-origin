@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Canale, filme și seriale de la furnizorul tău IPTV",
+ "Your IPTV provider": "Furnizorul tău IPTV",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "TV live, filme și seriale de la furnizorul tău IPTV. Acest televizor le preia singur, prin conexiunea ta de acasă, așa că merg și furnizorii care blochează serverele cloud. Datele rămân pe acest televizor.",
+ "Source: Xtream Codes": "Sursă: Xtream Codes",
+ "Source: M3U playlist": "Sursă: playlist M3U",
+ "Server address": "Adresa serverului",
+ "Playlist address (M3U)": "Adresa playlistului (M3U)",
+ "EPG address (optional)": "Adresa EPG (opțional)",
+ "Save and test": "Salvează și testează",
+ "Refresh now": "Reîmprospătează",
+ "Remove": "Elimină",
+ "Testing…": "Se testează…",
+ "Refreshing the lists…": "Se reîmprospătează listele…",
+ "IPTV removed from this TV.": "IPTV eliminat de pe acest televizor.",
+ "Not set up yet.": "Încă nu este configurat.",
+ "{n} series": "Seriale: {n}",
+ "Could not reach the provider.": "Furnizorul nu poate fi contactat.",
+ "Wrong user name or password.": "Nume de utilizator sau parolă greșită.",
+ "That is not an Xtream Codes server (no user info).": "Nu este un server Xtream Codes (fără date de utilizator).",
+ "That address is not an M3U playlist.": "Această adresă nu este un playlist M3U.",
+ "The playlist has no entries.": "Playlistul nu are intrări."
+}

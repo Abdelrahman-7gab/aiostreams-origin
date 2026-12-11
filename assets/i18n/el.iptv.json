@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Κανάλια, ταινίες και σειρές από τον πάροχο IPTV σας",
+ "Your IPTV provider": "Ο πάροχος IPTV σας",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Ζωντανή TV, ταινίες και σειρές από τον πάροχο IPTV σας. Αυτή η τηλεόραση τα φέρνει μόνη της, από τη σύνδεση του σπιτιού σας, οπότε λειτουργούν και πάροχοι που μπλοκάρουν διακομιστές cloud. Τα στοιχεία μένουν σε αυτή την τηλεόραση.",
+ "Source: Xtream Codes": "Πηγή: Xtream Codes",
+ "Source: M3U playlist": "Πηγή: λίστα M3U",
+ "Server address": "Διεύθυνση διακομιστή",
+ "Playlist address (M3U)": "Διεύθυνση λίστας (M3U)",
+ "EPG address (optional)": "Διεύθυνση EPG (προαιρετικό)",
+ "Save and test": "Αποθήκευση και δοκιμή",
+ "Refresh now": "Ανανέωση τώρα",
+ "Remove": "Αφαίρεση",
+ "Testing…": "Δοκιμή…",
+ "Refreshing the lists…": "Ανανέωση λιστών…",
+ "IPTV removed from this TV.": "Το IPTV αφαιρέθηκε από αυτή την τηλεόραση.",
+ "Not set up yet.": "Δεν έχει ρυθμιστεί ακόμα.",
+ "{n} series": "Σειρές: {n}",
+ "Could not reach the provider.": "Ο πάροχος δεν είναι προσβάσιμος.",
+ "Wrong user name or password.": "Λάθος όνομα χρήστη ή κωδικός.",
+ "That is not an Xtream Codes server (no user info).": "Δεν είναι διακομιστής Xtream Codes (χωρίς στοιχεία χρήστη).",
+ "That address is not an M3U playlist.": "Αυτή η διεύθυνση δεν είναι λίστα M3U.",
+ "The playlist has no entries.": "Η λίστα δεν έχει εγγραφές."
+}

@@ -23,6 +23,12 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#if SB_IPTV
+#define SB_PKG_TAIL "-iptv_arm.ipk" /* the IPTV build's package: <appid>_<x.y.z>-iptv_arm.ipk, beside the plain one in the same release */
+#else
+#define SB_PKG_TAIL "_arm.ipk"
+#define SB_PKG_OTHER "-iptv_arm.ipk"
+#endif
 #ifndef SB_APP_ID
 #define SB_APP_ID "io.github.abdelrahman7gab.nativeaio"
 #endif
@@ -126,7 +132,11 @@ static void on_manifest(int st, const unsigned char *body, size_t len, void *ud)
   cJSON *v = cJSON_GetObjectItemCaseSensitive(m, "version"), *u = cJSON_GetObjectItemCaseSensitive(m, "ipkUrl"), *h = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(m, "ipkHash"), "sha256");
   if (cJSON_IsString(v) && cJSON_IsString(u) && cJSON_IsString(h) && *v->valuestring && *u->valuestring && *h->valuestring) {
     size_t ul = strlen(u->valuestring);
-    if (ul > 8 && !strcmp(u->valuestring + ul - 8, "_arm.ipk")) { /* the listing may name another build under the same id: only this package's kind */
+    if (ul > strlen(SB_PKG_TAIL) && !strcmp(u->valuestring + ul - strlen(SB_PKG_TAIL), SB_PKG_TAIL)
+#ifdef SB_PKG_OTHER
+        && !strstr(u->valuestring, SB_PKG_OTHER)
+#endif
+        ) { /* the listing may name another build under the same id: only this package's kind */
       ok = 1; snprintf(r.ver, sizeof r.ver, "%s", v->valuestring); snprintf(r.url, sizeof r.url, "%s", u->valuestring); snprintf(r.sha, sizeof r.sha, "%s", h->valuestring);
       cJSON *ns = cJSON_GetObjectItemCaseSensitive(m, "notes"), *x;
       if (cJSON_IsArray(ns)) { cJSON_ArrayForEach(x, ns) if (r.nnotes < 5 && cJSON_IsString(x)) snprintf(r.notes[r.nnotes++], 256, "%s", x->valuestring); }
@@ -147,7 +157,7 @@ static void on_releases(int st, const unsigned char *body, size_t len, void *ud)
       cJSON *nm = cJSON_GetObjectItemCaseSensitive(a, "name"), *dg = cJSON_GetObjectItemCaseSensitive(a, "digest"), *du = cJSON_GetObjectItemCaseSensitive(a, "browser_download_url");
       if (!cJSON_IsString(nm) || !cJSON_IsString(dg) || !cJSON_IsString(du)) continue;
       const char *n = nm->valuestring; int x, y, z, used = 0;
-      if (strncmp(n, pre, pl) || sscanf(n + pl, "%d.%d.%d%n", &x, &y, &z, &used) != 3 || strcmp(n + pl + used, "_arm.ipk")) continue; /* ^<appid>_(\d+\.\d+\.\d+)_arm\.ipk$ */
+      if (strncmp(n, pre, pl) || sscanf(n + pl, "%d.%d.%d%n", &x, &y, &z, &used) != 3 || strcmp(n + pl + used, SB_PKG_TAIL)) continue; /* ^<appid>_(\d+\.\d+\.\d+)_arm\.ipk$ (the IPTV build: -iptv_arm.ipk, each build only its own) */
       { const char *q = n + pl; for (int i = 0; i < used; i++) if (!((q[i] >= '0' && q[i] <= '9') || q[i] == '.')) used = -1; if (used < 0) continue; }
       if (strncmp(dg->valuestring, "sha256:", 7) || !is_hex64(dg->valuestring + 7)) continue;
       char ver[24]; snprintf(ver, sizeof ver, "%.*s", used, n + pl);

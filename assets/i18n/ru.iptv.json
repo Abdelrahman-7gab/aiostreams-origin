@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Каналы, фильмы и сериалы от вашего IPTV-провайдера",
+ "Your IPTV provider": "Ваш IPTV-провайдер",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Прямой эфир, фильмы и сериалы от вашего IPTV-провайдера. Телевизор сам загружает их через ваше домашнее подключение, поэтому работают и провайдеры, блокирующие облачные серверы. Данные остаются на этом телевизоре.",
+ "Source: Xtream Codes": "Источник: Xtream Codes",
+ "Source: M3U playlist": "Источник: плейлист M3U",
+ "Server address": "Адрес сервера",
+ "Playlist address (M3U)": "Адрес плейлиста (M3U)",
+ "EPG address (optional)": "Адрес EPG (необязательно)",
+ "Save and test": "Сохранить и проверить",
+ "Refresh now": "Обновить",
+ "Remove": "Удалить",
+ "Testing…": "Проверка…",
+ "Refreshing the lists…": "Обновление списков…",
+ "IPTV removed from this TV.": "IPTV удалено с этого телевизора.",
+ "Not set up yet.": "Ещё не настроено.",
+ "{n} series": "Сериалов: {n}",
+ "Could not reach the provider.": "Не удалось связаться с провайдером.",
+ "Wrong user name or password.": "Неверное имя пользователя или пароль.",
+ "That is not an Xtream Codes server (no user info).": "Это не сервер Xtream Codes (нет данных пользователя).",
+ "That address is not an M3U playlist.": "Этот адрес не является плейлистом M3U.",
+ "The playlist has no entries.": "В плейлисте нет записей."
+}

@@ -320,6 +320,11 @@ static int card_body(const Item *it, const CardPrep *cp, float x, float y, float
     static float lw; static unsigned lg; if (!lw || lg != i18n_gen()) { lg = i18n_gen(); lw = text_width(T("LIVE"), 20, 800, 1.2f); }
     float cw = 12 + 10 + 8 + lw + 13, ch = 8 + text_line_height(20), cx = rtl ? x + w - 12 - cw : x + 12;
     gfx_rrect(cx, y + 12, cw, ch, ch / 2, RGBA(12, 11, 17, 199)); gfx_circle(cx + 12 + 5, y + 12 + ch / 2, 5, RGB(0xef, 0x3b, 0x3b)); text_draw(T("LIVE"), cx + 12 + 10 + 8, y + 12 + 4, 20, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
+#if SB_IPTV
+  else if (!strncmp(it->id, "iptv_", 5)) { /* the IPTV addon's title: IPTV, small, on dark glass in the top corner (the same name may be an AIOStreams title too) */
+    static float iw; if (!iw) iw = text_width("IPTV", 20, 800, 1.2f); float cw = 13 + iw + 13, ch = 8 + text_line_height(20), cx = rtl ? x + w - 12 - cw : x + 12;
+    gfx_rrect(cx, y + 12, cw, ch, ch / 2, RGBA(12, 11, 17, 199)); text_draw("IPTV", cx + 13, y + 12 + 4, 20, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
+#endif
   if (wide) {
     /* the name over a fade (12 15 26 padding: the inset progress line sits under it), the time left in a chip */
     float lh = text_line_height(26), gh = 12 + lh + 26;

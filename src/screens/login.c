@@ -28,11 +28,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include "core/hit.h"
+#if SB_IPTV
+#include "core/iptvaddon.h"
+#endif
 
-enum { ST_ADDR, ST_SIGNIN, ST_WHO, ST_SECRET };
+enum { ST_ADDR, ST_SIGNIN, ST_WHO, ST_SECRET, ST_IPTV }; /* ST_IPTV: the IPTV build's provider page (Settings > IPTV), in the sign-in's look */
 enum { J_FIND, J_QC_START, J_QC_POLL, J_QC_FINISH, J_SIGNIN, J_PROFILES, J_SWITCH };
 /* what can have the focus: fields, buttons, a row of faces */
-enum { Z_ADDR, Z_CONNECT, Z_FACES, Z_USER, Z_PASS, Z_PIN, Z_SIGNIN, Z_SERVER, Z_NEWCODE, Z_SECRET, Z_SPIN, Z_CONTINUE };
+enum { Z_ADDR, Z_CONNECT, Z_FACES, Z_USER, Z_PASS, Z_PIN, Z_SIGNIN, Z_SERVER, Z_NEWCODE, Z_SECRET, Z_SPIN, Z_CONTINUE, Z_ITYPE, Z_ISRV, Z_IUSR, Z_IPWD, Z_IURL, Z_IEPG, Z_ISAVE, Z_IREFRESH, Z_IREMOVE };
 typedef struct { int gen, kind, rc, qcOn, nusers; AioSession s; AioErr e; AioQuickConnect qc; AioUser *users; char a[512], b[300]; } Job;
 
 static struct {
@@ -45,6 +48,9 @@ static struct {
   AioUser *prof; int nprof, sel; char secret[256], spin[16];
   int revealed; double revealAt; Timer1 in;
   int done; Timer1 doneT; int left; double doneAt; int restarting; Timer1 restart;
+#if SB_IPTV
+  int iptv; IptvConf ic; char info[200]; /* the provider page: opened from Settings; the details typed; what the last test found */
+#endif
 } L;
 
 /* ---- jobs ---- */
@@ -73,7 +79,11 @@ static void stop_typing(void) { if (L.editing) { L.editing = 0; SDL_StopTextInpu
 static void go(int st, int zone) { stop_typing(); L.st = st; L.gen++; L.busy = 0; L.err[0] = 0; L.zone = zone; }
 
 static AioSession pend; /* the session a sign-in made, while its profiles are asked (AIO is only set at the end) */
-static void login_go_home(void) { app_go(L.switching ? SCR_SET : SCR_HOME, NULL, 1); memset(&L, 0, sizeof L); }
+static void login_go_home(void) {
+#if SB_IPTV
+  if (L.iptv) { memset(&L.ic, 0, sizeof L.ic); L.switching = 1; } /* (back to Settings, the typed password wiped) */
+#endif
+  app_go(L.switching ? SCR_SET : SCR_HOME, NULL, 1); memset(&L, 0, sizeof L); }
 static void finish(const AioSession *s) {
   memset(L.pass, 0, sizeof L.pass); memset(L.pin, 0, sizeof L.pin); memset(L.secret, 0, sizeof L.secret); memset(L.spin, 0, sizeof L.spin);
   if (L.switching) { extern void sb_forget_local(void); AIO.token[0] = 0; sb_forget_local(); } /* another profile: the last one's library and kept streams go first */
@@ -139,12 +149,21 @@ static int zones(int *z) {
   if (L.st == ST_ADDR) { z[n++] = Z_ADDR; z[n++] = Z_CONNECT; }
   else if (L.st == ST_SIGNIN) { if (L.npub) z[n++] = Z_FACES; z[n++] = Z_USER; z[n++] = Z_PASS; if (L.needPin) z[n++] = Z_PIN; z[n++] = Z_SIGNIN; z[n++] = Z_SERVER; }
   else if (L.st == ST_WHO) z[n++] = Z_FACES;
+#if SB_IPTV
+  else if (L.st == ST_IPTV) { IptvConf c; z[n++] = Z_ITYPE; if (L.ic.type == IPTV_M3U) { z[n++] = Z_IURL; z[n++] = Z_IEPG; } else { z[n++] = Z_ISRV; z[n++] = Z_IUSR; z[n++] = Z_IPWD; }
+    z[n++] = Z_ISAVE; if (iptv_conf_get(&c)) { z[n++] = Z_IREFRESH; z[n++] = Z_IREMOVE; } memset(&c, 0, sizeof c); }
+#endif
   else { const char *nd = L.prof[L.sel].needs; if (strcmp(nd, "pin")) z[n++] = Z_SECRET; if (strstr(nd, "pin")) z[n++] = Z_SPIN; z[n++] = Z_CONTINUE; }
   return n;
 }
 static char *field_buf(int z, size_t *cap) {
   switch (z) { case Z_ADDR: *cap = sizeof L.addr; return L.addr; case Z_USER: *cap = sizeof L.user; return L.user; case Z_PASS: *cap = sizeof L.pass; return L.pass;
-    case Z_PIN: *cap = sizeof L.pin; return L.pin; case Z_SECRET: *cap = sizeof L.secret; return L.secret; case Z_SPIN: *cap = sizeof L.spin; return L.spin; }
+    case Z_PIN: *cap = sizeof L.pin; return L.pin; case Z_SECRET: *cap = sizeof L.secret; return L.secret; case Z_SPIN: *cap = sizeof L.spin; return L.spin;
+#if SB_IPTV
+    case Z_ISRV: *cap = sizeof L.ic.server; return L.ic.server; case Z_IUSR: *cap = sizeof L.ic.user; return L.ic.user; case Z_IPWD: *cap = sizeof L.ic.pass; return L.ic.pass;
+    case Z_IURL: *cap = sizeof L.ic.url; return L.ic.url; case Z_IEPG: *cap = sizeof L.ic.epg; return L.ic.epg;
+#endif
+  }
   *cap = 0; return NULL;
 }
 static const char *user_label(void) { return pend.features & AIO_F_CONFIG_SIGNIN ? (pend.pin_sign_in ? "User or UUID" : "UUID or alias") : "User name"; }
@@ -175,6 +194,15 @@ static void submit_secret(void) {
   if (!strcmp(nd, "password-pin")) snprintf(sec, sizeof sec, "%s/%s", L.secret, L.spin); else snprintf(sec, sizeof sec, "%s", !strcmp(nd, "pin") ? L.spin : L.secret);
   stop_typing(); busy("Switching profile\xe2\x80\xa6"); start(J_SWITCH, L.prof[L.sel].id, sec, &pend); memset(sec, 0, sizeof sec);
 }
+#if SB_IPTV
+static void iptv_info(int ok, int lv, int vod, int ser) { (void)ok; char a[16], b[16], c[16]; snprintf(a, sizeof a, "%d", lv); snprintf(b, sizeof b, "%d", vod); snprintf(c, sizeof c, "%d", ser);
+  snprintf(L.info, sizeof L.info, "%s \xc2\xb7 %s \xc2\xb7 %s", T1("{n} channels", "n", a), T1("{n} films", "n", b), T1("{n} series", "n", c)); }
+static void iptv_tested(int ok, int lv, int vod, int ser, const char *err, void *ud) {
+  if ((int)(intptr_t)ud != L.gen || SCR != SCR_LOGIN || L.st != ST_IPTV) return; L.busy = 0;
+  if (ok) { iptv_info(1, lv, vod, ser); L.err[0] = 0; fprintf(stderr, "[login] IPTV test: %d channels, %d films, %d series\n", lv, vod, ser); }
+  else { L.info[0] = 0; snprintf(L.err, sizeof L.err, "%s", T(err && *err ? err : "Could not reach the provider.")); fprintf(stderr, "[login] IPTV test failed\n"); } }
+static void iptv_save(void) { stop_typing(); busy("Testing\xe2\x80\xa6"); L.info[0] = 0; iptv_save_test(&L.ic, iptv_tested, (void *)(intptr_t)L.gen); }
+#endif
 static void press(int z) {
   size_t cap; if (field_buf(z, &cap)) { L.zone = z; L.editing = 1; if (plat_text_input()) SDL_StartTextInput(); else osk_open(&L.osk); return; }
   switch (z) {
@@ -184,6 +212,12 @@ static void press(int z) {
     case Z_SERVER: go(ST_ADDR, Z_ADDR); break;
     case Z_NEWCODE: L.qcRenewed = 0; qc_start(); L.zone = L.npub ? Z_FACES : Z_USER; break;
     case Z_CONTINUE: submit_secret(); break;
+#if SB_IPTV
+    case Z_ITYPE: L.ic.type = L.ic.type == IPTV_M3U ? IPTV_XTREAM : IPTV_M3U; L.err[0] = 0; break;
+    case Z_ISAVE: iptv_save(); break;
+    case Z_IREFRESH: iptv_refresh(); L.err[0] = 0; snprintf(L.info, sizeof L.info, "%s", T("Refreshing the lists\xe2\x80\xa6")); break;
+    case Z_IREMOVE: iptv_conf_remove(); memset(&L.ic, 0, sizeof L.ic); L.err[0] = 0; snprintf(L.info, sizeof L.info, "%s", T("IPTV removed from this TV.")); L.zone = Z_ITYPE; break;
+#endif
   }
 }
 /* the last field's Done (or Return) goes on: the address connects, the password signs in */
@@ -195,8 +229,15 @@ static void field_done(void) {
   else if (z == Z_PIN) submit_pass();
   else if (z == Z_SECRET) { if (strstr(L.prof[L.sel].needs, "pin")) L.zone = Z_SPIN; else submit_secret(); }
   else if (z == Z_SPIN) submit_secret();
+#if SB_IPTV
+  else if (z == Z_ISRV) L.zone = Z_IUSR; else if (z == Z_IUSR) L.zone = Z_IPWD; else if (z == Z_IURL) L.zone = Z_IEPG;
+  else if (z == Z_IPWD || z == Z_IEPG) iptv_save();
+#endif
 }
 static void back(void) {
+#if SB_IPTV
+  if (L.st == ST_IPTV) { login_go_home(); return; }
+#endif
   if (L.st == ST_ADDR) { if (L.switching) login_go_home(); else app_quit(); } /* nowhere to go back to: Back closes the app */
   else if (L.st == ST_SIGNIN) go(ST_ADDR, Z_ADDR);
   else if (L.st == ST_WHO) { if (L.switching) login_go_home(); else finish(&pend); } /* (signed in: Back keeps who it signed in as) */
@@ -208,8 +249,19 @@ static void reveal(void) { if (L.revealed) return; L.revealed = 1; timer_start(&
 void login_switch_profile(void) { /* Settings > Switch profile: who's watching, for the signed-in configuration */
   memset(&L, 0, sizeof L); L.switching = 1; pend = AIO; app_go(SCR_LOGIN, NULL, 1);
 }
+#if SB_IPTV
+void login_iptv(void) { /* Settings > IPTV: the provider's page */
+  memset(&L, 0, sizeof L); L.iptv = 1; app_go(SCR_LOGIN, NULL, 1); }
+#endif
 static void enter(const void *p) { (void)p;
   stop_typing(); L.revealAt = app_now() + 0.3; if (L.done) return;
+#if SB_IPTV
+  if (L.iptv) { go(ST_IPTV, Z_ITYPE); int has = iptv_conf_get(&L.ic), lv, vod, ser, st = iptv_counts(&lv, &vod, &ser);
+    if (!has) { if (getenv("AIO_MOCK") && !L.ic.server[0]) { snprintf(L.ic.server, sizeof L.ic.server, "mock.aio"); snprintf(L.ic.user, sizeof L.ic.user, "mock"); snprintf(L.ic.pass, sizeof L.ic.pass, "mock"); } /* (development: the mock's provider typed in) */
+      snprintf(L.info, sizeof L.info, "%s", T("Not set up yet.")); }
+    else if (st > 0) iptv_info(1, lv, vod, ser); else if (st < 0) snprintf(L.info, sizeof L.info, "%s", T("Refreshing the lists\xe2\x80\xa6"));
+    fprintf(stderr, "[login] the IPTV page (%s)\n", has ? "set up" : "not set up"); return; }
+#endif
   if (L.switching) { L.st = ST_WHO; L.zone = Z_FACES; L.gen++; profiles(); return; }
   go(ST_ADDR, Z_ADDR);
   if (!L.addr[0]) { const char *b = AIO.base, *h = strstr(b, "://"); snprintf(L.addr, sizeof L.addr, "%s", h ? h + 3 : b); }
@@ -373,8 +425,11 @@ static void draw(void) {
       /* the box: the left half | a divider | the form half, centred */
       float formH = L.st == ST_ADDR ? h2 + 22 + text_line_height(24) + 22 + LIN + 16 + 10 + BTN_H + 16 + 30
                   : L.st == ST_SIGNIN ? h2 + 22 + (L.npub ? 150 + 70 : 0) + (2 + L.needPin) * (LIN + 16) + 10 + BTN_H + 16 + 12 * 2 + text_line_height(24) + 16 + 30
-                  : h2 + 22 + (strcmp(L.prof[L.sel].needs, "password-pin") ? 1 : 2) * (LIN + 16) + 10 + BTN_H + 16 + 30;
-      float leftH = L.st == ST_SIGNIN && L.qcOn ? h2 + 10 + text_line_height(24) + 26 + 260 + 20 + text_line_height(72) + 14 + text_line_height(24) + 60 : 420;
+                  : L.st == ST_IPTV ? 0 : h2 + 22 + (strcmp(L.prof[L.sel].needs, "password-pin") ? 1 : 2) * (LIN + 16) + 10 + BTN_H + 16 + 30;
+#if SB_IPTV
+      if (L.st == ST_IPTV) formH = h2 + 22 + BTN_H + 16 + (L.ic.type == IPTV_M3U ? 2 : 3) * (LIN + 16) + 10 + BTN_H + 16 + 30;
+#endif
+      float leftH = L.st == ST_IPTV ? 520 + 34 * 3 : L.st == ST_SIGNIN && L.qcOn ? h2 + 10 + text_line_height(24) + 26 + 260 + 20 + text_line_height(72) + 14 + text_line_height(24) + 60 : 420;
       float boxW = lW + 90 + 1 + 90 + fW, boxH = leftH > formH ? leftH : formH, bx = SB_W / 2 - boxW / 2, by = SB_H / 2 - boxH / 2 - oskUp;
       float lx = rtl ? bx + boxW - lW : bx, lcx = lx + lW / 2, fx = rtl ? bx : bx + lW + 90 + 1 + 90, y;
       /* the left half */
@@ -387,7 +442,17 @@ static void draw(void) {
         { const char *c = L.qc.code[0] && !L.qcExpired ? L.qc.code : "\xc2\xb7 \xc2\xb7 \xc2\xb7"; text_draw(c, lcx + 7, y, 72, 800, WHITE_A(L.qcExpired ? 90 : 255), 14, 0, ALIGN_CENTER); } y += text_line_height(72) + 14; /* the big code, wide apart */
         if (L.qcExpired) { text_draw(L.qcErr[0] ? L.qcErr : T("This code has expired."), lcx, y, 24, 400, RGB(0xff, 0x9a, 0x9a), 0, lW, ALIGN_CENTER); y += text_line_height(24) + 14; button(lcx, y, Z_NEWCODE, "New code", 1); }
         else text_draw(T(L.qc.code[0] ? "Waiting for approval\xe2\x80\xa6" : "Getting a code\xe2\x80\xa6"), lcx, y, 24, 400, WHITE_A(191), 0, lW, ALIGN_CENTER);
-      } else if (L.st == ST_SECRET) {
+      }
+#if SB_IPTV
+      else if (L.st == ST_IPTV) { /* what this is, what the last test found, and the provider's buttons */
+        y = by + (boxH - leftH) / 2; text_draw("IPTV", lcx, y, 48, 800, WHITE_A(255), -0.6f, 0, ALIGN_CENTER); y += text_line_height(48) + 16;
+        { const char *ds = T("Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV."); int dl = text_wrap_count(ds, lW, 8, 24, 400, 0); /* (longer in some languages) */
+          text_draw_wrapped(ds, lcx, y, lW, 8, 24, 400, WHITE_A(191), 0, ALIGN_CENTER, 34); y += (dl > 5 ? dl : 5) * 34 + 20; }
+        if (L.busy) text_draw(L.busyMsg, lcx, y, 26, 600, WHITE_A(230), 0, lW, ALIGN_CENTER); else if (L.err[0]) text_draw_wrapped(L.err, lcx, y, lW, 2, 24, 500, RGB(0xff, 0x9a, 0x9a), 0, ALIGN_CENTER, 32); else if (L.info[0]) text_draw(L.info, lcx, y, 26, 600, WHITE_A(240), 0, lW, ALIGN_CENTER);
+        y += 2 * 34 + 16; IptvConf c; if (iptv_conf_get(&c)) { y = button(lcx, y, Z_IREFRESH, "Refresh now", 1); button(lcx, y, Z_IREMOVE, "Remove", 1); } memset(&c, 0, sizeof c);
+      }
+#endif
+      else if (L.st == ST_SECRET) {
         y = by + boxH / 2 - 150; user_face(&L.prof[L.sel], lcx, y + 100, 200, 0); y += 200 + 30;
         text_draw(L.prof[L.sel].name, lcx, y, 40, 700, WHITE_A(255), 0, lW, ALIGN_CENTER);
       } else { /* the app's mark and what this is */
@@ -411,13 +476,23 @@ static void draw(void) {
         if (L.npub) { faces_row(L.pub, L.npub, L.psel, fcx, y, 130, 30, 0); y += 150 + 70; }
         y = field(fx, y, fW, Z_USER, user_label(), 0); y = field(fx, y, fW, Z_PASS, pass_label(), 1); if (L.needPin) y = field(fx, y, fW, Z_PIN, "PIN", 1);
         y += 10; y = button(fcx, y, Z_SIGNIN, "Sign in", 0); y = button(fcx, y, Z_SERVER, "Change server", 1);
-      } else {
+      }
+#if SB_IPTV
+      else if (L.st == ST_IPTV) {
+        text_draw(T("Your IPTV provider"), tx, y, 40, 700, WHITE_A(255), 0, fW, al); y += h2 + 22;
+        y = button(fcx, y, Z_ITYPE, L.ic.type == IPTV_M3U ? "Source: M3U playlist" : "Source: Xtream Codes", 0);
+        if (L.ic.type == IPTV_M3U) { y = field(fx, y, fW, Z_IURL, "Playlist address (M3U)", 0); y = field(fx, y, fW, Z_IEPG, "EPG address (optional)", 0); }
+        else { y = field(fx, y, fW, Z_ISRV, "Server address", 0); y = field(fx, y, fW, Z_IUSR, "User name", 0); y = field(fx, y, fW, Z_IPWD, "Password", 1); }
+        y += 10; y = button(fcx, y, Z_ISAVE, "Save and test", 0);
+      }
+#endif
+      else {
         const char *nd = L.prof[L.sel].needs;
         text_draw(T(!strcmp(nd, "pin") ? "Enter the PIN" : "Enter the password"), tx, y, 40, 700, WHITE_A(255), 0, fW, al); y += h2 + 22;
         if (strcmp(nd, "pin")) y = field(fx, y, fW, Z_SECRET, "Password", 1); if (strstr(nd, "pin")) y = field(fx, y, fW, Z_SPIN, "PIN", 1);
         y += 10; y = button(fcx, y, Z_CONTINUE, "Continue", 0);
       }
-      status(tx, y, fW, al);
+      if (L.st != ST_IPTV) status(tx, y, fW, al);
       if (L.osk.a.v > 0.001f) osk_draw(&L.osk, fcx - oskW / 2, by + boxH + 30, oskW); /* the TV's keyboard under the fields */
       gfx_offset_pop(); gfx_opacity_pop();
     }

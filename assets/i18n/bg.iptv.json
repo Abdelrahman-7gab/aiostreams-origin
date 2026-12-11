@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Канали, филми и сериали от вашия IPTV доставчик",
+ "Your IPTV provider": "Вашият IPTV доставчик",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Телевизия на живо, филми и сериали от вашия IPTV доставчик. Този телевизор ги изтегля сам през домашната ви връзка, така че работят и доставчици, които блокират облачни сървъри. Данните остават на този телевизор.",
+ "Source: Xtream Codes": "Източник: Xtream Codes",
+ "Source: M3U playlist": "Източник: плейлист M3U",
+ "Server address": "Адрес на сървъра",
+ "Playlist address (M3U)": "Адрес на плейлиста (M3U)",
+ "EPG address (optional)": "Адрес на EPG (по избор)",
+ "Save and test": "Запази и провери",
+ "Refresh now": "Обнови сега",
+ "Remove": "Премахни",
+ "Testing…": "Проверка…",
+ "Refreshing the lists…": "Обновяване на списъците…",
+ "IPTV removed from this TV.": "IPTV е премахнат от този телевизор.",
+ "Not set up yet.": "Още не е настроено.",
+ "{n} series": "Сериали: {n}",
+ "Could not reach the provider.": "Доставчикът не е достъпен.",
+ "Wrong user name or password.": "Грешно потребителско име или парола.",
+ "That is not an Xtream Codes server (no user info).": "Това не е сървър Xtream Codes (няма данни за потребителя).",
+ "That address is not an M3U playlist.": "Този адрес не е плейлист M3U.",
+ "The playlist has no entries.": "Плейлистът е празен."
+}

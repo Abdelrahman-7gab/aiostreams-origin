@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Csatornák, filmek és sorozatok az IPTV-szolgáltatódtól",
+ "Your IPTV provider": "Az IPTV-szolgáltatód",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Élő TV, filmek és sorozatok az IPTV-szolgáltatódtól. Ez a tévé maga tölti le őket az otthoni kapcsolatodon, így a felhős szervereket tiltó szolgáltatók is működnek. Az adatok ezen a tévén maradnak.",
+ "Source: Xtream Codes": "Forrás: Xtream Codes",
+ "Source: M3U playlist": "Forrás: M3U lejátszási lista",
+ "Server address": "Szervercím",
+ "Playlist address (M3U)": "Lejátszási lista címe (M3U)",
+ "EPG address (optional)": "EPG-cím (nem kötelező)",
+ "Save and test": "Mentés és teszt",
+ "Refresh now": "Frissítés most",
+ "Remove": "Eltávolítás",
+ "Testing…": "Tesztelés…",
+ "Refreshing the lists…": "Listák frissítése…",
+ "IPTV removed from this TV.": "Az IPTV eltávolítva erről a tévéről.",
+ "Not set up yet.": "Még nincs beállítva.",
+ "{n} series": "{n} sorozat",
+ "Could not reach the provider.": "A szolgáltató nem érhető el.",
+ "Wrong user name or password.": "Hibás felhasználónév vagy jelszó.",
+ "That is not an Xtream Codes server (no user info).": "Ez nem Xtream Codes szerver (nincs felhasználói adat).",
+ "That address is not an M3U playlist.": "Ez a cím nem M3U lejátszási lista.",
+ "The playlist has no entries.": "A lejátszási lista üres."
+}

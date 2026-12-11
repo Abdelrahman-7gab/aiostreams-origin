@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "قنوات وأفلام ومسلسلات من مزوّد IPTV الخاص بك",
+ "Your IPTV provider": "مزوّد IPTV الخاص بك",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "بث مباشر وأفلام ومسلسلات من مزوّد IPTV الخاص بك. يجلبها هذا التلفاز بنفسه عبر اتصال منزلك، لذلك تعمل الخدمات التي تحظر الخوادم السحابية. تبقى البيانات على هذا التلفاز.",
+ "Source: Xtream Codes": "المصدر: Xtream Codes",
+ "Source: M3U playlist": "المصدر: قائمة M3U",
+ "Server address": "عنوان الخادم",
+ "Playlist address (M3U)": "عنوان القائمة (M3U)",
+ "EPG address (optional)": "عنوان EPG (اختياري)",
+ "Save and test": "حفظ واختبار",
+ "Refresh now": "تحديث الآن",
+ "Remove": "إزالة",
+ "Testing…": "جارٍ الاختبار…",
+ "Refreshing the lists…": "جارٍ تحديث القوائم…",
+ "IPTV removed from this TV.": "تمت إزالة IPTV من هذا التلفاز.",
+ "Not set up yet.": "لم يُضبط بعد.",
+ "{n} series": "{n} مسلسلات",
+ "Could not reach the provider.": "تعذّر الوصول إلى المزوّد.",
+ "Wrong user name or password.": "اسم المستخدم أو كلمة المرور غير صحيحة.",
+ "That is not an Xtream Codes server (no user info).": "هذا ليس خادم Xtream Codes (لا توجد معلومات مستخدم).",
+ "That address is not an M3U playlist.": "هذا العنوان ليس قائمة M3U.",
+ "The playlist has no entries.": "القائمة فارغة."
+}

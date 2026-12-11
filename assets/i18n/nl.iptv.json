@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Zenders, films en series van je IPTV-aanbieder",
+ "Your IPTV provider": "Je IPTV-aanbieder",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Live-tv, films en series van je IPTV-aanbieder. Deze tv haalt ze zelf op via je internetverbinding thuis, dus aanbieders die cloudservers blokkeren werken. De gegevens blijven op deze tv.",
+ "Source: Xtream Codes": "Bron: Xtream Codes",
+ "Source: M3U playlist": "Bron: M3U-afspeellijst",
+ "Server address": "Serveradres",
+ "Playlist address (M3U)": "Adres van de afspeellijst (M3U)",
+ "EPG address (optional)": "EPG-adres (optioneel)",
+ "Save and test": "Opslaan en testen",
+ "Refresh now": "Nu vernieuwen",
+ "Remove": "Verwijderen",
+ "Testing…": "Testen…",
+ "Refreshing the lists…": "Lijsten vernieuwen…",
+ "IPTV removed from this TV.": "IPTV verwijderd van deze tv.",
+ "Not set up yet.": "Nog niet ingesteld.",
+ "{n} series": "{n} series",
+ "Could not reach the provider.": "Kan de aanbieder niet bereiken.",
+ "Wrong user name or password.": "Verkeerde gebruikersnaam of wachtwoord.",
+ "That is not an Xtream Codes server (no user info).": "Dat is geen Xtream Codes-server (geen gebruikersinfo).",
+ "That address is not an M3U playlist.": "Dat adres is geen M3U-afspeellijst.",
+ "The playlist has no entries.": "De afspeellijst is leeg."
+}

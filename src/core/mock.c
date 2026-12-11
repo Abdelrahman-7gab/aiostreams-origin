@@ -100,6 +100,51 @@ static cJSON *auth(const char *id, const char *name) {
 }
 static cJSON *first_n(cJSON *arr, int n) { while (cJSON_GetArraySize(arr) > n) cJSON_DeleteItemFromArray(arr, n); return arr; }
 
+
+/* ---- a fake Xtream Codes provider (the IPTV build, docs/IPTV.md): tools/mock.json's "iptv", or with AIO_MOCK_IPTV_BIG=1
+   generated lists of 20000 channels in 80 categories, 30000 films and 3000 series (the memory and speed check) ---- */
+typedef struct { char *s; size_t n, cap; } Buf;
+static void bput(Buf *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#include <stdarg.h>
+static void bput(Buf *b, const char *fmt, ...) { va_list a; va_start(a, fmt); char t[1024]; int n = vsnprintf(t, sizeof t, fmt, a); va_end(a); if (n < 0) return; if ((size_t)n >= sizeof t) n = sizeof t - 1;
+  if (b->n + (size_t)n + 1 > b->cap) { b->cap = (b->cap + (size_t)n + 1) * 2; b->s = realloc(b->s, b->cap); } memcpy(b->s + b->n, t, (size_t)n); b->n += (size_t)n; b->s[b->n] = 0; }
+static int big(void) { return getenv("AIO_MOCK_IPTV_BIG") && atoi(getenv("AIO_MOCK_IPTV_BIG")) > 0; }
+static const char *const BIGW[] = { "Red", "Silent", "Golden", "Last", "Night", "River", "Iron", "Paper", "Glass", "Northern", "Hidden", "Electric", "Winter", "Broken", "Bright" };
+static char *big_list(const char *action) { /* made once per action, kept */
+  static char *made[6]; static const char *const A[6] = { "get_live_categories", "get_live_streams", "get_vod_categories", "get_vod_streams", "get_series_categories", "get_series" };
+  int k = -1; for (int i = 0; i < 6; i++) if (!strcmp(action, A[i])) k = i; if (k < 0) return NULL; if (made[k]) return strdup(made[k]);
+  Buf b = { 0 }; bput(&b, "[");
+  static const int NC[3] = { 80, 60, 30 }, NE[3] = { 20000, 30000, 3000 };
+  int kind = k / 2;
+  if (k % 2 == 0) for (int i = 0; i < NC[kind]; i++) bput(&b, "%s{\"category_id\":\"%d\",\"category_name\":\"%s %s %d\",\"parent_id\":0}", i ? "," : "", kind * 1000 + i + 1, BIGW[i % 15], kind == 0 ? "TV" : kind == 1 ? "Films" : "Shows", i + 1);
+  else for (int i = 0; i < NE[kind]; i++) { int c = kind * 1000 + i % NC[kind] + 1; const char *w1 = BIGW[i % 15], *w2 = BIGW[(i / 15) % 15];
+    if (kind == 0) bput(&b, "%s{\"num\":%d,\"name\":\"%s %s %d HD\",\"stream_type\":\"live\",\"stream_id\":%d,\"stream_icon\":\"http://mock.aio/Items/iptvl%d/Images/Primary\",\"epg_channel_id\":\"c%d.mock\",\"added\":\"1700000000\",\"category_id\":\"%d\",\"custom_sid\":\"\",\"tv_archive\":0,\"direct_source\":\"\",\"tv_archive_duration\":0}", i ? "," : "", i + 1, w1, w2, i, 10000 + i, 10000 + i, i, c);
+    else if (kind == 1) bput(&b, "%s{\"num\":%d,\"name\":\"The %s %s %d (%d)\",\"stream_type\":\"movie\",\"stream_id\":%d,\"stream_icon\":\"http://mock.aio/Items/iptvv%d/Images/Primary\",\"rating\":\"6.5\",\"rating_5based\":3.3,\"added\":\"%d\",\"category_id\":\"%d\",\"container_extension\":\"mkv\",\"custom_sid\":\"\",\"direct_source\":\"\"}", i ? "," : "", i + 1, w1, w2, i, 1980 + i % 45, 100000 + i, 100000 + i, 1600000000 + i, c);
+    else bput(&b, "%s{\"num\":%d,\"name\":\"%s %s Chronicles %d\",\"series_id\":%d,\"cover\":\"http://mock.aio/Items/iptvs%d/Images/Primary\",\"plot\":\"A generated series for the speed check, with a plot about as long as a real one's, to weigh the same.\",\"cast\":\"\",\"director\":\"\",\"genre\":\"Drama\",\"releaseDate\":\"2020-01-01\",\"last_modified\":\"%d\",\"rating\":\"7\",\"category_id\":\"%d\"}", i ? "," : "", i + 1, w1, w2, i, 300000 + i, 300000 + i, 1600000000 + i, c); }
+  bput(&b, "]"); made[k] = b.s; return strdup(b.s); }
+static NetResp iptv_api(const char *q, const char *url) {
+  char u[64], pw[64], act[64], id[32]; qget(q, "username", u, sizeof u); qget(q, "password", pw, sizeof pw); qget(q, "action", act, sizeof act);
+  cJSON *iv = cJSON_GetObjectItem(db, "iptv");
+  if (strcmp(u, "mock") || strcmp(pw, "mock")) return answer(200, strdup("{\"user_info\":{\"auth\":0}}"), url);
+  if (!act[0]) { cJSON *o = cJSON_CreateObject(); cJSON_AddItemToObject(o, "user_info", cJSON_Duplicate(cJSON_GetObjectItem(iv, "user_info"), 1)); cJSON_AddItemToObject(o, "server_info", cJSON_Duplicate(cJSON_GetObjectItem(iv, "server_info"), 1)); NetResp r = json(o, url); cJSON_Delete(o); return r; }
+  if (big()) { char *b = big_list(act); if (b) return answer(200, b, url); }
+  if (!strcmp(act, "get_series_info")) { qget(q, "series_id", id, sizeof id); cJSON *x = cJSON_GetObjectItem(cJSON_GetObjectItem(iv, "series_info"), id); if (!x) x = cJSON_GetObjectItem(cJSON_GetObjectItem(iv, "series_info"), "202"); return json(x, url); }
+  if (!strcmp(act, "get_short_epg")) return json(cJSON_GetObjectItem(iv, "short_epg"), url);
+  if (!strcmp(act, "get_vod_info")) return json(cJSON_GetObjectItem(iv, "vod_info"), url);
+  cJSON *x = cJSON_GetObjectItem(iv, act + 4); /* get_live_streams -> live_streams */
+  return x ? json(x, url) : answer(200, strdup("[]"), url); }
+static NetResp iptv_m3u(const char *q, const char *url) { /* the same provider as an M3U playlist (get.php?username=mock&password=mock&type=m3u_plus) */
+  char u[64], pw[64]; qget(q, "username", u, sizeof u); qget(q, "password", pw, sizeof pw); if (strcmp(u, "mock") || strcmp(pw, "mock")) return answer(401, NULL, url);
+  cJSON *iv = cJSON_GetObjectItem(db, "iptv"), *e; Buf b = { 0 }; bput(&b, "#EXTM3U\n");
+  if (big()) { for (int i = 0; i < 20000; i++) bput(&b, "#EXTINF:-1 tvg-id=\"c%d\" tvg-logo=\"http://mock.aio/Items/iptvl%d/Images/Primary\" group-title=\"%s TV %d\",%s %s %d HD\nhttp://mock.aio/live/mock/mock/%d.ts\n", i, 10000 + i, BIGW[(i % 80) % 15], i % 80 + 1, BIGW[i % 15], BIGW[(i / 15) % 15], i, 10000 + i);
+    for (int i = 0; i < 30000; i++) bput(&b, "#EXTINF:-1 tvg-logo=\"http://mock.aio/Items/iptvv%d/Images/Primary\" group-title=\"%s Films\",The %s %s %d (%d)\nhttp://mock.aio/movie/mock/mock/%d.mkv\n", 100000 + i, BIGW[i % 15], BIGW[i % 15], BIGW[(i / 15) % 15], i, 1980 + i % 45, 100000 + i);
+    return answer(200, b.s, url); }
+  const char *gc[64] = { 0 }; cJSON_ArrayForEach(e, cJSON_GetObjectItem(iv, "live_categories")) { int c = atoi(js(e, "category_id")); if (c > 0 && c < 64) gc[c] = js(e, "category_name"); }
+  cJSON_ArrayForEach(e, cJSON_GetObjectItem(iv, "live_streams")) { int c = atoi(js(e, "category_id")); bput(&b, "#EXTINF:-1 tvg-id=\"%s\" tvg-logo=\"%s\" group-title=\"%s\",%s\nhttp://mock.aio/live/mock/mock/%d.ts\n", js(e, "epg_channel_id"), js(e, "stream_icon"), c > 0 && c < 64 && gc[c] ? gc[c] : "", js(e, "name"), (int)cJSON_GetNumberValue(cJSON_GetObjectItem(e, "stream_id"))); }
+  cJSON_ArrayForEach(e, cJSON_GetObjectItem(iv, "vod_streams")) bput(&b, "#EXTINF:-1 tvg-logo=\"%s\" group-title=\"Movies\",%s\nhttp://mock.aio/movie/mock/mock/%d.%s\n", js(e, "stream_icon"), js(e, "name"), (int)cJSON_GetNumberValue(cJSON_GetObjectItem(e, "stream_id")), js(e, "container_extension"));
+  for (int ep = 1; ep <= 4; ep++) bput(&b, "#EXTINF:-1 tvg-logo=\"http://mock.aio/Items/iptvs201/Images/Primary\" group-title=\"Series\",Hollow Meridian S01E0%d\nhttp://mock.aio/series/mock/mock/2011%d.mkv\n", ep, ep);
+  return answer(200, b.s, url); }
+
 NetResp mock_request(const char *method, const char *url, const char *body, size_t body_len) {
   (void)body_len;
   pthread_mutex_lock(&mu); load();
@@ -179,6 +224,14 @@ NetResp mock_request(const char *method, const char *url, const char *body, size
   else if (!strncmp(path, "/DisplayPreferences/", 20)) { /* the web client's settings document (core/aioprefs.c): mock.json's "displayPrefs", replaced by a POST (this run only) */
     if (!strcmp(method, "POST") && in) { cJSON_DeleteItemFromObject(db, "displayPrefs"); cJSON_AddItemToObject(db, "displayPrefs", cJSON_Duplicate(in, 1)); fprintf(stderr, "[mock] %s %s %s\n", method, path, body); r = answer(204, NULL, url); }
     else { cJSON *d = cJSON_GetObjectItem(db, "displayPrefs"); if (!d) { d = cJSON_AddObjectToObject(db, "displayPrefs"); cJSON_AddStringToObject(d, "Id", path + 20); cJSON_AddStringToObject(d, "Client", "aiostreams-web"); cJSON_AddObjectToObject(d, "CustomPrefs"); } r = json(d, url); } }
+  else if (!strcmp(path, "/player_api.php")) r = iptv_api(q, url); /* the fake Xtream Codes provider (the IPTV build) */
+  else if (!strcmp(path, "/get.php")) r = iptv_m3u(q, url);
+  else if (!strncmp(path, "/live/", 6) && strstr(path, "/mock/mock/")) { /* a channel: an HLS playlist of one segment, or the segment (MPEG-TS sync bytes); 101: no HLS (the .ts plays), 111: off air */
+    const char *f = strrchr(path, '/') + 1; int id = atoi(f[0] == 's' ? f + 3 : f);
+    if (id == 111 || (id == 101 && strstr(f, ".m3u8"))) r = answer(404, NULL, url);
+    else if (strstr(f, ".m3u8")) { char t[200]; snprintf(t, sizeof t, "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:6.0,\nseg%d_1.ts\n", id); r = answer(200, strdup(t), url); }
+    else { size_t n = 188 * 12; char *b = calloc(1, n + 1); for (size_t i = 0; i < n; i += 188) b[i] = 0x47; r = (NetResp){ 200, b, n, strdup(url) }; } }
+  else if (!strncmp(path, "/live/", 6) || !strncmp(path, "/movie/", 7) || !strncmp(path, "/series/", 8)) r = answer(strstr(path, "/mock/mock/") ? 200 : 403, NULL, url); /* (its streams: the player's look) */
   else if (!strncmp(path, "/video/", 7)) r = answer(200, NULL, url); /* (the player's look at a file) */
   else { fprintf(stderr, "[mock] no answer for %s %s\n", method, path); r = answer(404, strdup("{\"Message\":\"Not in the mock\"}"), url); }
 out:

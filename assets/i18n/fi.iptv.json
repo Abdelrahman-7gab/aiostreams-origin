@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Kanavat, elokuvat ja sarjat IPTV-palveluntarjoajaltasi",
+ "Your IPTV provider": "IPTV-palveluntarjoajasi",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Suorat lähetykset, elokuvat ja sarjat IPTV-palveluntarjoajaltasi. Tämä TV hakee ne itse kotisi yhteydellä, joten pilvipalvelimet estävätkin palvelut toimivat. Tiedot pysyvät tässä TV:ssä.",
+ "Source: Xtream Codes": "Lähde: Xtream Codes",
+ "Source: M3U playlist": "Lähde: M3U-soittolista",
+ "Server address": "Palvelimen osoite",
+ "Playlist address (M3U)": "Soittolistan osoite (M3U)",
+ "EPG address (optional)": "EPG-osoite (valinnainen)",
+ "Save and test": "Tallenna ja testaa",
+ "Refresh now": "Päivitä nyt",
+ "Remove": "Poista",
+ "Testing…": "Testataan…",
+ "Refreshing the lists…": "Päivitetään listoja…",
+ "IPTV removed from this TV.": "IPTV poistettu tästä TV:stä.",
+ "Not set up yet.": "Ei vielä määritetty.",
+ "{n} series": "Sarjoja: {n}",
+ "Could not reach the provider.": "Palveluntarjoajaan ei saatu yhteyttä.",
+ "Wrong user name or password.": "Väärä käyttäjänimi tai salasana.",
+ "That is not an Xtream Codes server (no user info).": "Tämä ei ole Xtream Codes -palvelin (ei käyttäjätietoja).",
+ "That address is not an M3U playlist.": "Osoite ei ole M3U-soittolista.",
+ "The playlist has no entries.": "Soittolistassa ei ole kohteita."
+}

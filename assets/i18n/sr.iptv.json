@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Kanali, filmovi i serije od vašeg IPTV provajdera",
+ "Your IPTV provider": "Vaš IPTV provajder",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "TV uživo, filmovi i serije od vašeg IPTV provajdera. Ovaj televizor ih sam preuzima preko vaše kućne veze, pa rade i provajderi koji blokiraju servere u oblaku. Podaci ostaju na ovom televizoru.",
+ "Source: Xtream Codes": "Izvor: Xtream Codes",
+ "Source: M3U playlist": "Izvor: M3U lista",
+ "Server address": "Adresa servera",
+ "Playlist address (M3U)": "Adresa liste (M3U)",
+ "EPG address (optional)": "EPG adresa (opciono)",
+ "Save and test": "Sačuvaj i testiraj",
+ "Refresh now": "Osveži sada",
+ "Remove": "Ukloni",
+ "Testing…": "Testiranje…",
+ "Refreshing the lists…": "Osvežavanje lista…",
+ "IPTV removed from this TV.": "IPTV uklonjen sa ovog televizora.",
+ "Not set up yet.": "Još nije podešeno.",
+ "{n} series": "Serije: {n}",
+ "Could not reach the provider.": "Provajder nije dostupan.",
+ "Wrong user name or password.": "Pogrešno korisničko ime ili lozinka.",
+ "That is not an Xtream Codes server (no user info).": "To nije Xtream Codes server (nema podataka o korisniku).",
+ "That address is not an M3U playlist.": "Ta adresa nije M3U lista.",
+ "The playlist has no entries.": "Lista nema stavki."
+}

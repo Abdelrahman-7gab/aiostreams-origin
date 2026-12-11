@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Saluran, film, dan serial dari penyedia IPTV Anda",
+ "Your IPTV provider": "Penyedia IPTV Anda",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "TV langsung, film, dan serial dari penyedia IPTV Anda. TV ini mengambilnya sendiri lewat koneksi rumah Anda, jadi penyedia yang memblokir server cloud tetap berfungsi. Data tetap di TV ini.",
+ "Source: Xtream Codes": "Sumber: Xtream Codes",
+ "Source: M3U playlist": "Sumber: playlist M3U",
+ "Server address": "Alamat server",
+ "Playlist address (M3U)": "Alamat playlist (M3U)",
+ "EPG address (optional)": "Alamat EPG (opsional)",
+ "Save and test": "Simpan dan uji",
+ "Refresh now": "Segarkan sekarang",
+ "Remove": "Hapus",
+ "Testing…": "Menguji…",
+ "Refreshing the lists…": "Menyegarkan daftar…",
+ "IPTV removed from this TV.": "IPTV dihapus dari TV ini.",
+ "Not set up yet.": "Belum diatur.",
+ "{n} series": "{n} serial",
+ "Could not reach the provider.": "Tidak dapat menghubungi penyedia.",
+ "Wrong user name or password.": "Nama pengguna atau kata sandi salah.",
+ "That is not an Xtream Codes server (no user info).": "Ini bukan server Xtream Codes (tidak ada info pengguna).",
+ "That address is not an M3U playlist.": "Alamat itu bukan playlist M3U.",
+ "The playlist has no entries.": "Playlist tidak berisi apa pun."
+}

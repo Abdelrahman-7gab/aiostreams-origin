@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "IPTV sağlayıcınızdan kanallar, filmler ve diziler",
+ "Your IPTV provider": "IPTV sağlayıcınız",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "IPTV sağlayıcınızdan canlı TV, filmler ve diziler. Bu TV onları evinizin bağlantısı üzerinden kendisi alır, bu yüzden bulut sunucularını engelleyen sağlayıcılar da çalışır. Bilgiler bu TV'de kalır.",
+ "Source: Xtream Codes": "Kaynak: Xtream Codes",
+ "Source: M3U playlist": "Kaynak: M3U oynatma listesi",
+ "Server address": "Sunucu adresi",
+ "Playlist address (M3U)": "Oynatma listesi adresi (M3U)",
+ "EPG address (optional)": "EPG adresi (isteğe bağlı)",
+ "Save and test": "Kaydet ve dene",
+ "Refresh now": "Şimdi yenile",
+ "Remove": "Kaldır",
+ "Testing…": "Deneniyor…",
+ "Refreshing the lists…": "Listeler yenileniyor…",
+ "IPTV removed from this TV.": "IPTV bu TV'den kaldırıldı.",
+ "Not set up yet.": "Henüz ayarlanmadı.",
+ "{n} series": "{n} dizi",
+ "Could not reach the provider.": "Sağlayıcıya ulaşılamadı.",
+ "Wrong user name or password.": "Kullanıcı adı veya şifre yanlış.",
+ "That is not an Xtream Codes server (no user info).": "Bu bir Xtream Codes sunucusu değil (kullanıcı bilgisi yok).",
+ "That address is not an M3U playlist.": "Bu adres bir M3U oynatma listesi değil.",
+ "The playlist has no entries.": "Oynatma listesi boş."
+}

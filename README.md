@@ -26,6 +26,24 @@ then install it as below.
 - Stremio-only parts are hidden: Trakt, local profiles, the addon page, torrents, support and update cards.
 - The sign-in keyboard's Shift key gives the address symbols (`: / ? =` ...). You can leave out `https://`.
 
+## AIOStreams + IPTV (a second build)
+Each release also has an `..._<version>-iptv_arm.ipk`. It is the same app with IPTV added: live TV, films and series
+from your IPTV provider (Xtream Codes, or an M3U playlist URL). It has the same app id, so it replaces the plain app
+(the TV shows it as "AIOStreams IPTV"). Each build updates only to its own kind of package.
+
+- **Setup on the TV:** Settings → IPTV. Pick the source, type the server, user name and password (or the playlist
+  address), then **Save and test**. The page shows how many channels, films and series it found.
+- **What you get:**
+  - Home: a "Live now" band with the provider's channels, plus rows named "IPTV · Movies" and "IPTV · Series".
+  - All channels: one tab per category.
+  - Channel up/down zapping, with live failover between the HLS and TS streams.
+  - Search results marked with an "IPTV" chip.
+  - Title pages and the stream list that say "IPTV".
+- **Why it works where IPTV addons fail:** the TV fetches the lists and streams itself, from your home connection.
+  Providers that block cloud servers' IP addresses still work. The details stay on the TV, and nothing goes anywhere
+  except your provider.
+- Design, limits and the mock provider: [docs/IPTV.md](docs/IPTV.md).
+
 ## Install on your TV
 You need an LG account and the TV in Developer Mode:
 1. On the TV, install **Developer Mode** from the LG Content Store, sign in with your LG account, turn
@@ -57,6 +75,8 @@ tools/setup-toolchain.sh   # zig and the webOS SDK into toolchain/ (~400 MB, onc
 tools/build.sh mac --run   # Mac preview (needs Homebrew sdl2)
 tools/build.sh webos       # the TV binary
 tools/package.sh           # build/<id>_<version>_arm.ipk
+IPTV=1 tools/build.sh webos && IPTV=1 tools/package.sh   # the IPTV build: build/<id>_<version>-iptv_arm.ipk
+tools/package-both.sh      # both packages for a release, with their SHA-256
 tools/tv.sh run            # install, start and show the log (DEVICE=<your ares device name>)
 ```
 
@@ -72,6 +92,8 @@ tools/tv.sh run            # install, start and show the log (DEVICE=<your ares 
 Your server address and sign-in token stay on the TV. The app talks to your AIOStreams server, plus a few public
 services for pictures, trailers and ratings (TMDB images, Wikidata, IMDb, YouTube). It uses no Stremio or
 stremio-origin service, and sends no crash reports, logs or analytics.
+The IPTV build also talks to the IPTV provider you set up, and only from the TV. Its details are saved only on the TV,
+and are never written to logs.
 
 ## Licences and credits
 This combined work is AGPL-3.0 ([LICENSE](LICENSE)); the parts from stremio-origin stay GPL-3.0 (GPLv3 §13 allows the combination).
@@ -81,6 +103,9 @@ This combined work is AGPL-3.0 ([LICENSE](LICENSE)); the parts from stremio-orig
   logo (from its `branding/` folder, unmodified) for the icon and start screen.
 - [native-aio](https://github.com/thomasrtg/native-aio) by thomasrtg (AGPL-3.0): a native AIOStreams client for
   Samsung TVs, used as a reference.
+- [IPTV-Stremio-Addon](https://github.com/Abdelrahman-7gab/IPTV-Stremio-Addon) and its upstream
+  [Inside4ndroid/IPTV-Stremio-Addon](https://github.com/Inside4ndroid/IPTV-Stremio-Addon) (MIT): the concept and
+  provider handling (Xtream Codes, M3U) that the IPTV build's on-TV addon (`src/core/iptvaddon.c`) ports to C.
 - [openlgtv/buildroot-nc4](https://github.com/openlgtv/buildroot-nc4): the webOS SDK the build uses.
 - Third-party libraries (details in `third_party/licenses/README.txt`): FreeType, HarfBuzz, FriBidi, libass, cJSON,
   stb, qrcodegen, libwebp, SDL2, micro-ecc (BSD-2-Clause), Brad Conte's crypto-algorithms (public domain),

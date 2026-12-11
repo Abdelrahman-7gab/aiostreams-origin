@@ -56,6 +56,9 @@ static int serves(const cJSON *ad, const char *resource, const char *type, const
     if (!strcmp(js_str(man, "id", ""), "org.stremio.local") && (!strncmp(u, "http://127.0.0.1:", 17) || !strncmp(u, "http://localhost:", 17))) return 0; }
 #endif
   int extra = 0; for (int k = 0; anyOf && anyOf[k] && !extra; k++) extra = type && !strcmp(type, anyOf[k]);
+#if SB_IPTV
+  if (id && !strncmp(id, "iptv_", 5) && strncmp(js_str(ad, "transportUrl", ""), "iptv:", 5)) return 0; /* (the IPTV addon's titles: only it is asked; the AIOStreams addon takes every id) */
+#endif
   cJSON_ArrayForEach(r, res) {
     if (cJSON_IsString(r) && r->valuestring && !strcmp(r->valuestring, resource)) return (extra || has_str(js_arr(man, "types"), type)) && prefix_ok(cJSON_GetObjectItemCaseSensitive(man, "idPrefixes"), id);
     if (cJSON_IsObject(r) && !strcmp(js_str(r, "name", ""), resource)) {

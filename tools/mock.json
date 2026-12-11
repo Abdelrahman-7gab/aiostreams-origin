@@ -1096,5 +1096,507 @@
    "segmentIntro": "skip",
    "preloadVersions": "1"
   }
+ },
+ "iptv": {
+  "_comment": "a fake Xtream Codes provider at http://mock.aio (core/mock.c: /player_api.php, /live, /movie, /series, /get.php); user mock, password mock; AIO_MOCK_IPTV_BIG=1 makes 20000 channels, 30000 films and 3000 series instead",
+  "user_info": {
+   "username": "mock",
+   "auth": 1,
+   "status": "Active",
+   "exp_date": "1900000000",
+   "max_connections": "1"
+  },
+  "server_info": {
+   "url": "mock.aio",
+   "port": "80"
+  },
+  "live_categories": [
+   {
+    "category_id": "1",
+    "category_name": "News"
+   },
+   {
+    "category_id": "2",
+    "category_name": "Sports"
+   },
+   {
+    "category_id": "3",
+    "category_name": "Kids"
+   },
+   {
+    "category_id": "4",
+    "category_name": "Movies 24/7"
+   },
+   {
+    "category_id": "5",
+    "category_name": "Music"
+   }
+  ],
+  "live_streams": [
+   {
+    "num": 1,
+    "name": "Mock News 24",
+    "stream_type": "live",
+    "stream_id": 100,
+    "stream_icon": "http://mock.aio/Items/iptvl100/Images/Primary",
+    "epg_channel_id": "ch100.mock",
+    "added": "1700000000",
+    "category_id": "1",
+    "tv_archive": 0
+   },
+   {
+    "num": 2,
+    "name": "World Report HD",
+    "stream_type": "live",
+    "stream_id": 101,
+    "stream_icon": "http://mock.aio/Items/iptvl101/Images/Primary",
+    "epg_channel_id": "ch101.mock",
+    "added": "1700000000",
+    "category_id": "1",
+    "tv_archive": 0
+   },
+   {
+    "num": 3,
+    "name": "Business Today",
+    "stream_type": "live",
+    "stream_id": 102,
+    "stream_icon": "http://mock.aio/Items/iptvl102/Images/Primary",
+    "epg_channel_id": "ch102.mock",
+    "added": "1700000000",
+    "category_id": "1",
+    "tv_archive": 0
+   },
+   {
+    "num": 4,
+    "name": "Sport One HD",
+    "stream_type": "live",
+    "stream_id": 103,
+    "stream_icon": "http://mock.aio/Items/iptvl103/Images/Primary",
+    "epg_channel_id": "ch103.mock",
+    "added": "1700000000",
+    "category_id": "2",
+    "tv_archive": 0
+   },
+   {
+    "num": 5,
+    "name": "Sport Two",
+    "stream_type": "live",
+    "stream_id": 104,
+    "stream_icon": "http://mock.aio/Items/iptvl104/Images/Primary",
+    "epg_channel_id": "ch104.mock",
+    "added": "1700000000",
+    "category_id": "2",
+    "tv_archive": 0
+   },
+   {
+    "num": 6,
+    "name": "Football Live FHD",
+    "stream_type": "live",
+    "stream_id": 105,
+    "stream_icon": "http://mock.aio/Items/iptvl105/Images/Primary",
+    "epg_channel_id": "ch105.mock",
+    "added": "1700000000",
+    "category_id": "2",
+    "tv_archive": 0
+   },
+   {
+    "num": 7,
+    "name": "Cartoon Planet",
+    "stream_type": "live",
+    "stream_id": 106,
+    "stream_icon": "http://mock.aio/Items/iptvl106/Images/Primary",
+    "epg_channel_id": "ch106.mock",
+    "added": "1700000000",
+    "category_id": "3",
+    "tv_archive": 0
+   },
+   {
+    "num": 8,
+    "name": "Kids Club",
+    "stream_type": "live",
+    "stream_id": 107,
+    "stream_icon": "http://mock.aio/Items/iptvl107/Images/Primary",
+    "epg_channel_id": "ch107.mock",
+    "added": "1700000000",
+    "category_id": "3",
+    "tv_archive": 0
+   },
+   {
+    "num": 9,
+    "name": "Cinema Classics",
+    "stream_type": "live",
+    "stream_id": 108,
+    "stream_icon": "http://mock.aio/Items/iptvl108/Images/Primary",
+    "epg_channel_id": "ch108.mock",
+    "added": "1700000000",
+    "category_id": "4",
+    "tv_archive": 0
+   },
+   {
+    "num": 10,
+    "name": "Action 24/7",
+    "stream_type": "live",
+    "stream_id": 109,
+    "stream_icon": "http://mock.aio/Items/iptvl109/Images/Primary",
+    "epg_channel_id": "ch109.mock",
+    "added": "1700000000",
+    "category_id": "4",
+    "tv_archive": 0
+   },
+   {
+    "num": 11,
+    "name": "Hits FM TV",
+    "stream_type": "live",
+    "stream_id": 110,
+    "stream_icon": "http://mock.aio/Items/iptvl110/Images/Primary",
+    "epg_channel_id": "ch110.mock",
+    "added": "1700000000",
+    "category_id": "5",
+    "tv_archive": 0
+   },
+   {
+    "num": 12,
+    "name": "Jazz Lounge",
+    "stream_type": "live",
+    "stream_id": 111,
+    "stream_icon": "http://mock.aio/Items/iptvl111/Images/Primary",
+    "epg_channel_id": "ch111.mock",
+    "added": "1700000000",
+    "category_id": "5",
+    "tv_archive": 0
+   }
+  ],
+  "vod_categories": [
+   {
+    "category_id": "11",
+    "category_name": "Action"
+   },
+   {
+    "category_id": "12",
+    "category_name": "Comedy"
+   },
+   {
+    "category_id": "13",
+    "category_name": "Drama"
+   }
+  ],
+  "vod_streams": [
+   {
+    "num": 1,
+    "name": "Glasswing (2021)",
+    "stream_type": "movie",
+    "stream_id": 500,
+    "stream_icon": "http://mock.aio/Items/iptvv500/Images/Primary",
+    "rating": "7.0",
+    "added": "1700000000",
+    "category_id": "11",
+    "container_extension": "mkv"
+   },
+   {
+    "num": 2,
+    "name": "Iron Harbor (2019)",
+    "stream_type": "movie",
+    "stream_id": 501,
+    "stream_icon": "http://mock.aio/Items/iptvv501/Images/Primary",
+    "rating": "7.1",
+    "added": "1700001000",
+    "category_id": "11",
+    "container_extension": "mp4"
+   },
+   {
+    "num": 3,
+    "name": "The Laughing Clock (2020)",
+    "stream_type": "movie",
+    "stream_id": 502,
+    "stream_icon": "http://mock.aio/Items/iptvv502/Images/Primary",
+    "rating": "7.2",
+    "added": "1700002000",
+    "category_id": "12",
+    "container_extension": "mkv"
+   },
+   {
+    "num": 4,
+    "name": "Weekend at Marlow's (2018)",
+    "stream_type": "movie",
+    "stream_id": 503,
+    "stream_icon": "http://mock.aio/Items/iptvv503/Images/Primary",
+    "rating": "7.3",
+    "added": "1700003000",
+    "category_id": "12",
+    "container_extension": "mp4"
+   },
+   {
+    "num": 5,
+    "name": "Silent Orchard (2022)",
+    "stream_type": "movie",
+    "stream_id": 504,
+    "stream_icon": "http://mock.aio/Items/iptvv504/Images/Primary",
+    "rating": "7.4",
+    "added": "1700004000",
+    "category_id": "13",
+    "container_extension": "mkv"
+   },
+   {
+    "num": 6,
+    "name": "Paper Kingdom (2017)",
+    "stream_type": "movie",
+    "stream_id": 505,
+    "stream_icon": "http://mock.aio/Items/iptvv505/Images/Primary",
+    "rating": "7.5",
+    "added": "1700005000",
+    "category_id": "13",
+    "container_extension": "mp4"
+   }
+  ],
+  "series_categories": [
+   {
+    "category_id": "21",
+    "category_name": "Drama Series"
+   },
+   {
+    "category_id": "22",
+    "category_name": "Documentaries"
+   }
+  ],
+  "series": [
+   {
+    "num": 1,
+    "name": "Hollow Meridian",
+    "series_id": 201,
+    "cover": "http://mock.aio/Items/iptvs201/Images/Primary",
+    "plot": "",
+    "category_id": "21",
+    "last_modified": "1700005000"
+   },
+   {
+    "num": 2,
+    "name": "Deep Blue Planet",
+    "series_id": 202,
+    "cover": "http://mock.aio/Items/iptvs202/Images/Primary",
+    "plot": "",
+    "category_id": "22",
+    "last_modified": "1700004000"
+   }
+  ],
+  "series_info": {
+   "201": {
+    "info": {
+     "name": "Hollow Meridian",
+     "cover": "http://mock.aio/Items/iptvs201/Images/Primary",
+     "plot": "A radio engineer hears a signal from a town that should not exist (IPTV mock).",
+     "backdrop_path": [
+      "http://mock.aio/Items/iptvs201b/Images/Primary"
+     ],
+     "releaseDate": "2022-03-01",
+     "genre": "Drama"
+    },
+    "episodes": {
+     "1": [
+      {
+       "id": "20111",
+       "episode_num": 1,
+       "title": "The Signal",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20111/Images/Primary",
+        "plot": "Episode 1 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-11"
+       }
+      },
+      {
+       "id": "20112",
+       "episode_num": 2,
+       "title": "Static",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20112/Images/Primary",
+        "plot": "Episode 2 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-12"
+       }
+      },
+      {
+       "id": "20113",
+       "episode_num": 3,
+       "title": "Low Orbit",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20113/Images/Primary",
+        "plot": "Episode 3 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-13"
+       }
+      },
+      {
+       "id": "20114",
+       "episode_num": 4,
+       "title": "Meridian",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20114/Images/Primary",
+        "plot": "Episode 4 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-14"
+       }
+      }
+     ],
+     "2": [
+      {
+       "id": "20121",
+       "episode_num": 1,
+       "title": "The Signal",
+       "container_extension": "mkv",
+       "season": 2,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20121/Images/Primary",
+        "plot": "Episode 1 of season 2.",
+        "duration": "00:45:00",
+        "releasedate": "2023-02-11"
+       }
+      },
+      {
+       "id": "20122",
+       "episode_num": 2,
+       "title": "Static",
+       "container_extension": "mkv",
+       "season": 2,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20122/Images/Primary",
+        "plot": "Episode 2 of season 2.",
+        "duration": "00:45:00",
+        "releasedate": "2023-02-12"
+       }
+      },
+      {
+       "id": "20123",
+       "episode_num": 3,
+       "title": "Low Orbit",
+       "container_extension": "mkv",
+       "season": 2,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20123/Images/Primary",
+        "plot": "Episode 3 of season 2.",
+        "duration": "00:45:00",
+        "releasedate": "2023-02-13"
+       }
+      },
+      {
+       "id": "20124",
+       "episode_num": 4,
+       "title": "Meridian",
+       "container_extension": "mkv",
+       "season": 2,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20124/Images/Primary",
+        "plot": "Episode 4 of season 2.",
+        "duration": "00:45:00",
+        "releasedate": "2023-02-14"
+       }
+      }
+     ]
+    }
+   },
+   "202": {
+    "info": {
+     "name": "Deep Blue Planet",
+     "cover": "http://mock.aio/Items/iptvs202/Images/Primary",
+     "plot": "The oceans, one episode at a time (IPTV mock).",
+     "backdrop_path": [],
+     "releaseDate": "2021-01-01"
+    },
+    "episodes": {
+     "1": [
+      {
+       "id": "20211",
+       "episode_num": 1,
+       "title": "Episode 1",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20211/Images/Primary",
+        "plot": "Episode 1 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-11"
+       }
+      },
+      {
+       "id": "20212",
+       "episode_num": 2,
+       "title": "Episode 2",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20212/Images/Primary",
+        "plot": "Episode 2 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-12"
+       }
+      },
+      {
+       "id": "20213",
+       "episode_num": 3,
+       "title": "Episode 3",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20213/Images/Primary",
+        "plot": "Episode 3 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-13"
+       }
+      },
+      {
+       "id": "20214",
+       "episode_num": 4,
+       "title": "Episode 4",
+       "container_extension": "mkv",
+       "season": 1,
+       "info": {
+        "movie_image": "http://mock.aio/Items/iptve20214/Images/Primary",
+        "plot": "Episode 4 of season 1.",
+        "duration": "00:45:00",
+        "releasedate": "2023-01-14"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "short_epg": {
+   "epg_listings": [
+    {
+     "id": "1",
+     "title": "RXZlbmluZyBIZWFkbGluZXM=",
+     "description": "VGhlIGRheSdzIG5ld3Mu",
+     "start": "2026-12-11 20:00:00",
+     "end": "2026-12-11 21:00:00"
+    },
+    {
+     "id": "2",
+     "title": "TGF0ZSBSZXBvcnQ=",
+     "description": "",
+     "start": "2026-12-11 21:00:00",
+     "end": "2026-12-11 22:00:00"
+    }
+   ]
+  },
+  "vod_info": {
+   "info": {
+    "plot": "A mock film from the IPTV provider.",
+    "genre": "Action, Thriller",
+    "releasedate": "2021-05-04",
+    "duration": "01:52:00",
+    "backdrop_path": [
+     "http://mock.aio/Items/iptvvb/Images/Primary"
+    ],
+    "rating": "7.4"
+   },
+   "movie_data": {}
+  }
  }
 }

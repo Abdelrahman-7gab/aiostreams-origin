@@ -102,7 +102,11 @@ int settings_player_choices(const char *k, const char **v, const char **lb, int 
   for (size_t i = 0; i < sizeof PL / sizeof PL[0]; i++) if (!strcmp(PL[i].k, k)) { int n = PL[i].n < max ? PL[i].n : max; for (int j = 0; j < n; j++) { if (v) v[j] = PL[i].o[j].v; if (lb) lb[j] = PL[i].o[j].lb; } if (def) *def = PL[i].d; return n; }
   if (def) *def = ""; return 0; }
 static int lookList, openLookList; /* Appearance as the plain list (else two rows: Home Studio, All options as a list) */
+#if SB_IPTV
+#define NCAT 14 /* (the IPTV build: its provider's page too) */
+#else
 #define NCAT 13
+#endif
 #define MAXROWS 48
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
 static Setting lookAcc, lookB[4], playBase[28], playS[24], audS[6], lookS[10], langS[44], langOpt, keyS[4], traktS[6], addonS[40], acctS[1], supS[10];
@@ -347,6 +351,9 @@ static void build(void) {
     { "Account and system", "Addons", "set_addon", "", NULL, addonS, na, 0 },
     { "Account and system", "Trakt", "set_trakt", "Track what you watch", "trakt", traktS, 1, 0 },
     { "Account and system", "Keys", "set_keys", "Titles in your language, ratings and reviews", "keys", keyS, nk, 0 },
+#if SB_IPTV
+    { "Account and system", "IPTV", "set_addon", "Channels, films and series from your IPTV provider", NULL, acctS, 0, 3 }, /* (the tab itself opens its page: screens/login.c) */
+#endif
     { "Account and system", "About", "info", "Version, updates, logs and support", "about", supS, nab, 0 },
     { "", "Switch profile", "wn_people", "", "acct", acctS, 0, 2 }, /* AIOStreams: who's watching again (screens/login.c) */
     { "", "Log out", "set_out", "", "acct", acctS, 0, 1 } }; /* (no row of its own: the category itself is the button, the page shows who is signed in) */
@@ -564,7 +571,11 @@ static int key(int k) {
     if (trk && k == K_OK) { trakt_go(); return 1; } /* Trakt, not connected: OK pops the code at once (the right side only tells) */
     else if (trk && toPage) { nudge_start(&S.nudge, k); return 1; }
     else if (cats[c].go && (k == K_OK || toPage)) { if (k == K_OK) go_open(cats[c].go); else nudge_start(&S.nudge, k); return 1; } /* (the tab itself opens it: one press) */
-    else if (cats[c].out && (k == K_OK || toPage)) { if (k == K_OK) { if (cats[c].out == 2) login_switch_profile(); else logout(); } else nudge_start(&S.nudge, k); return 1; } /* Log out: OK signs out, nothing to open */
+    else if (cats[c].out && (k == K_OK || toPage)) { if (k == K_OK) { if (cats[c].out == 2) login_switch_profile();
+#if SB_IPTV
+      else if (cats[c].out == 3) login_iptv();
+#endif
+      else logout(); } else nudge_start(&S.nudge, k); return 1; } /* Log out: OK signs out, nothing to open */
     if (k == K_DOWN) { if (c < ncat - 1) S.cat++; else nudge_start(&S.nudge, k); }
     else if (k == K_LEFT) nudge_start(&S.nudge, k);
     else if (k == K_UP) { if (c > 0) S.cat--; else { topnav_focus(); return 1; } }
@@ -1184,7 +1195,7 @@ static void draw(void) {
     gfx_clip_pop(); gfx_offset_pop(); gfx_opacity_pop(); }
   /* ---- the key hints: each new set fades in ---- */
   { struct { int k, k2; const char *l; } ks[3]; int n = 0; /* the remote's keys, as everywhere */
-    if (S.zone == 0) { ks[n].k = K_OK; ks[n].k2 = 0; ks[n++].l = cats[S.cat].out ? T(cats[S.cat].out == 2 ? "Switch profile" : "Log out") : cats[S.cat].opts == traktS && trakt_st() != TRAKT_LINKED ? T("Connect Trakt") : T("Open"); /* (on Log out, OK signs out; on Trakt not connected, it shows the code) */ ks[n].k = K_BACK; ks[n].k2 = 0; ks[n++].l = T("Leave settings"); }
+    if (S.zone == 0) { ks[n].k = K_OK; ks[n].k2 = 0; ks[n++].l = cats[S.cat].out ? T(cats[S.cat].out == 3 ? "Open" : cats[S.cat].out == 2 ? "Switch profile" : "Log out") : cats[S.cat].opts == traktS && trakt_st() != TRAKT_LINKED ? T("Connect Trakt") : T("Open"); /* (on Log out, OK signs out; on Trakt not connected, it shows the code) */ ks[n].k = K_BACK; ks[n].k2 = 0; ks[n++].l = T("Leave settings"); }
     else if (S.zone == 1 && best_speed_busy()) { ks[n].k = K_BACK; ks[n].k2 = 0; ks[n++].l = T("Stop the test"); }
     else if (S.zone == 1 && S.idx < cats[S.cat].n && is_pcard(&cats[S.cat].opts[S.idx])) { ks[n].k = K_OK; ks[n].k2 = 0; ks[n++].l = T("Open"); ks[n].k = K_BACK; ks[n].k2 = 0; ks[n++].l = T("Go to the categories"); } /* (a profile's card: OK opens its page) */
     else if (S.zone == 1 && S.idx < cats[S.cat].n && (!strcmp(cats[S.cat].opts[S.idx].k, "__homeEdit") || !strcmp(cats[S.cat].opts[S.idx].k, "__lookList"))) { ks[n].k = K_OK; ks[n].k2 = 0; ks[n++].l = T("Open"); ks[n].k = K_BACK; ks[n].k2 = 0; ks[n++].l = T("Go to the categories"); } /* (Edit Home: OK opens it; the yellow key is told on the row itself) */

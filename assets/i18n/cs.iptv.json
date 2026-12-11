@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Kanály, filmy a seriály od vašeho poskytovatele IPTV",
+ "Your IPTV provider": "Váš poskytovatel IPTV",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Živé vysílání, filmy a seriály od vašeho poskytovatele IPTV. Tato televize si je stahuje sama přes vaše domácí připojení, takže fungují i poskytovatelé, kteří blokují cloudové servery. Údaje zůstávají v této televizi.",
+ "Source: Xtream Codes": "Zdroj: Xtream Codes",
+ "Source: M3U playlist": "Zdroj: playlist M3U",
+ "Server address": "Adresa serveru",
+ "Playlist address (M3U)": "Adresa playlistu (M3U)",
+ "EPG address (optional)": "Adresa EPG (volitelné)",
+ "Save and test": "Uložit a vyzkoušet",
+ "Refresh now": "Obnovit",
+ "Remove": "Odebrat",
+ "Testing…": "Zkouším…",
+ "Refreshing the lists…": "Obnovuji seznamy…",
+ "IPTV removed from this TV.": "IPTV z této televize odebráno.",
+ "Not set up yet.": "Zatím nenastaveno.",
+ "{n} series": "Seriály: {n}",
+ "Could not reach the provider.": "Poskytovatel není dostupný.",
+ "Wrong user name or password.": "Špatné uživatelské jméno nebo heslo.",
+ "That is not an Xtream Codes server (no user info).": "Toto není server Xtream Codes (chybí údaje o uživateli).",
+ "That address is not an M3U playlist.": "Tato adresa není playlist M3U.",
+ "The playlist has no entries.": "Playlist je prázdný."
+}

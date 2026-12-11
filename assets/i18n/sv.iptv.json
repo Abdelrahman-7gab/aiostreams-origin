@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Kanaler, filmer och serier från din IPTV-leverantör",
+ "Your IPTV provider": "Din IPTV-leverantör",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Live-tv, filmer och serier från din IPTV-leverantör. Den här tv:n hämtar dem själv via din hemanslutning, så leverantörer som blockerar molnservrar fungerar. Uppgifterna stannar på den här tv:n.",
+ "Source: Xtream Codes": "Källa: Xtream Codes",
+ "Source: M3U playlist": "Källa: M3U-spellista",
+ "Server address": "Serveradress",
+ "Playlist address (M3U)": "Spellistans adress (M3U)",
+ "EPG address (optional)": "EPG-adress (valfritt)",
+ "Save and test": "Spara och testa",
+ "Refresh now": "Uppdatera nu",
+ "Remove": "Ta bort",
+ "Testing…": "Testar…",
+ "Refreshing the lists…": "Uppdaterar listorna…",
+ "IPTV removed from this TV.": "IPTV borttaget från den här tv:n.",
+ "Not set up yet.": "Inte inställt än.",
+ "{n} series": "{n} serier",
+ "Could not reach the provider.": "Kunde inte nå leverantören.",
+ "Wrong user name or password.": "Fel användarnamn eller lösenord.",
+ "That is not an Xtream Codes server (no user info).": "Det är ingen Xtream Codes-server (ingen användarinfo).",
+ "That address is not an M3U playlist.": "Adressen är ingen M3U-spellista.",
+ "The playlist has no entries.": "Spellistan är tom."
+}

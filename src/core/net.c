@@ -184,6 +184,9 @@ int mock_match(const char *url); NetResp mock_request(const char *method, const 
 /* answers that never leave the TV: the built-in AIOStreams addon (aio://, core/aioaddon.c) and, in development, the mock server */
 static int local_answer(const char *method, const char *url, const char *body, size_t blen, int *status, unsigned char **out, size_t *len) {
   if (!strncmp(url, "aio:", 4)) { char *b = NULL; *len = 0; *status = aioaddon_serve(url, &b, len); *out = (unsigned char *)b; return 1; }
+#if SB_IPTV
+  if (!strncmp(url, "iptv:", 5)) { extern int iptvaddon_serve(const char *, char **, size_t *); char *b = NULL; *len = 0; *status = iptvaddon_serve(url, &b, len); *out = (unsigned char *)b; return 1; } /* the IPTV build's built-in addon (core/iptvaddon.c) */
+#endif
   if (mock_match(url)) { NetResp m = mock_request(method, url, body, blen); *status = m.status; *out = (unsigned char *)m.body; *len = m.len; free(m.final_url); return 1; }
   return 0; }
 static void perform(Req *r) {
@@ -469,6 +472,8 @@ static int pipe_poll(void *ud, curl_off_t a, curl_off_t b, curl_off_t c, curl_of
 int net_pipe_sync(const char *url, const char *headers, int head, NetHdrSink hs, NetSink sink, void *ud, int stallSec) { return net_pipe_sync_ct(url, headers, head, hs, sink, ud, stallSec, 10000); }
 /* the same with its own connect time (a live channel's check: 3 s, so one server that hangs does not use the whole search) */
 int net_pipe_sync_ct(const char *url, const char *headers, int head, NetHdrSink hs, NetSink sink, void *ud, int stallSec, long connectMs) {
+  if (mock_match(url)) { NetResp m = mock_request(head ? "HEAD" : "GET", url, NULL, 0); char l[32]; snprintf(l, sizeof l, "HTTP/1.1 %d", m.status); if (hs) hs(l, ud); int r = m.status; /* (development, AIO_MOCK=1: the mock's streams, for the channels' checks) */
+    if (!head && m.len && sink && !sink((const unsigned char *)m.body, m.len, ud)) r = -1; free(m.body); free(m.final_url); return r; }
   if (!f_easy_init && !resolve()) return 0;
   CURL *c = f_easy_init(); if (!c) return 0;
   PipeCtx x = { hs, sink, ud, 0 }; struct curl_slist *sl = NULL;

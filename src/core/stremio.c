@@ -17,6 +17,9 @@
 #include "core/aioaddon.h"
 #include "core/aioid.h"
 #define AIO_MANIFEST "aio://a/manifest.json" /* the built-in AIOStreams addon (core/aioaddon.c) */
+#if SB_IPTV
+#include "core/iptvaddon.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,7 +98,7 @@ static unsigned addon_gen(void) {
 void sb_addon_key(const cJSON *a, char *out, size_t cap) { const char *id = js_str(js_obj(a, "manifest"), "id", NULL); copy_str(out, cap, id && *id ? id : js_str(a, "transportUrl", "")); }
 unsigned sb_addons_sig(void) { unsigned h = 2166136261u; cJSON *l = sb_addons(); const cJSON *a; if (l) cJSON_ArrayForEach(a, l) { if (!sb_addon_on(a)) continue; char k[300]; sb_addon_key(a, k, sizeof k); for (const char *p = k; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u; h = (h ^ 0x2c) * 16777619u; } return h; } /* the addons on now (the profile in use's), as one number */
 int sb_addon_on(const cJSON *a) { char k[300], sk[320]; sb_addon_key(a, k, sizeof k); snprintf(sk, sizeof sk, "adOn_%s", k); return strcmp(store_get(sk, "true"), "false") != 0; }
-typedef struct { void (*cb)(int, void *); void *ud; } ChBox;
+typedef struct { void (*cb)(int, void *); void *ud; cJSON *iptv; } ChBox; /* iptv: the IPTV build's addon manifest, asked first */
 /* the last sync's outcome: how many addons came in and went out (by address) */
 static int addAdded, addRemoved;
 void sb_addon_sync_counts(int *added, int *removed) { if (added) *added = addAdded; if (removed) *removed = addRemoved; }
@@ -103,6 +106,10 @@ static int has_addon(const cJSON *list, const char *url) { const cJSON *a; cJSON
 static void on_addons(int st, const unsigned char *b, size_t n, void *ud) {
   ChBox *x = ud; cJSON *man = st == 200 ? net_json(b) : NULL; if (st == 401) session_gone();
   cJSON *got = cJSON_CreateArray(); if (cJSON_IsObject(man)) { cJSON *ad = cJSON_CreateObject(); cJSON_AddStringToObject(ad, "transportUrl", AIO_MANIFEST); cJSON_AddItemToObject(ad, "manifest", man); cJSON_AddItemToArray(got, ad); } else cJSON_Delete(man);
+#if SB_IPTV
+  if (cJSON_GetArraySize(got) && x->iptv) { cJSON *ad = cJSON_CreateObject(); cJSON_AddStringToObject(ad, "transportUrl", IPTV_MANIFEST); cJSON_AddItemToObject(ad, "manifest", x->iptv); x->iptv = NULL; cJSON_AddItemToArray(got, ad); } /* (beside the AIOStreams addon, after it: its rows next to the server's) */
+  cJSON_Delete(x->iptv);
+#endif
   int changed = 0; addAdded = addRemoved = 0;
   if (!cJSON_GetArraySize(got)) { changed = -1; fprintf(stderr, "[addons] sync failed (%d)\n", st); } /* no answer: said so, never "up to date" */
   else {
@@ -116,10 +123,17 @@ static void on_addons(int st, const unsigned char *b, size_t n, void *ud) {
   }
   cJSON_Delete(got); if (x->cb) x->cb(changed, x->ud); free(x);
 }
+#if SB_IPTV
+static void on_iptv_manifest(int st, const unsigned char *b, size_t n, void *ud) { (void)n; ChBox *x = ud; cJSON *m = st == 200 ? net_json(b) : NULL; if (cJSON_IsObject(m)) x->iptv = m; else cJSON_Delete(m); net_get(AIO_MANIFEST, on_addons, x); }
+#endif
 /* the account's addons: the one built-in AIOStreams addon (core/aioaddon.c), its catalogs the server's libraries */
 void sb_sync_addons(void (*cb)(int, void *), void *ud) {
   if (!sb_signed_in()) { if (cb) cb(-2, ud); return; }
-  ChBox *x = malloc(sizeof *x); x->cb = cb; x->ud = ud; net_get(AIO_MANIFEST, on_addons, x);
+  ChBox *x = malloc(sizeof *x); x->cb = cb; x->ud = ud; x->iptv = NULL;
+#if SB_IPTV
+  net_get(IPTV_MANIFEST, on_iptv_manifest, x); return; /* (then the AIOStreams one) */
+#endif
+  net_get(AIO_MANIFEST, on_addons, x);
 }
 /* ---- catalogs ------------------------------------------------------------------------------ */
 static const char *type_label(const char *t) { return !strcmp(t, "movie") ? T("Movies") : !strcmp(t, "series") ? T("Series") : t; }
@@ -946,7 +960,11 @@ static void pull_done(void *ud) { PullJob *j = ud; int changed = 0;
   if (!j->rc && strcmp(store_root_get("libUser", ""), j->s.user_id)) { /* another profile than the library's: replaced wholesale, never merged (no marks or places carried over) */
     store_root_set_node("lib", cJSON_CreateObject()); store_remove("lib"); store_root_set("libUser", j->s.user_id); lib_invalidate(); }
   if (!j->rc) { cJSON *lib = root_lib(), *it; char *was = cJSON_PrintUnformatted(lib);
-    cJSON_ArrayForEach(it, lib) { set_bool(it, "removed", 1); set_bool(it, "temp", 1); cJSON *s = cJSON_GetObjectItemCaseSensitive(it, "state"); if (s) set_num(s, "timeOffset", 0); } /* (what the server no longer lists: out of both) */
+    cJSON_ArrayForEach(it, lib) {
+#if SB_IPTV
+      if (!strncmp(js_str(it, "_id", ""), "iptv_", 5)) continue; /* (the IPTV addon's titles are kept on this TV only: the server never lists them) */
+#endif
+      set_bool(it, "removed", 1); set_bool(it, "temp", 1); cJSON *s = cJSON_GetObjectItemCaseSensitive(it, "state"); if (s) set_num(s, "timeOffset", 0); } /* (what the server no longer lists: out of both) */
     for (int i = 0; i < j->fav.count; i++) { cJSON *l = pull_entry(lib, &j->fav.items[i], 0); if (l) { set_bool(l, "removed", 0); set_bool(l, "temp", 0); } }
     long long top = 0; for (int i = 0; i < j->cw.count; i++) if (j->cw.items[i].watched_at > top) top = j->cw.items[i].watched_at; if (!top) top = 1700000000; /* (the server's order kept as times: the same list, the same times) */
     for (int i = 0; i < j->cw.count; i++) { const AioItem *c = &j->cw.items[i]; int ep = c->type && !strcmp(c->type, "Episode") && c->series_id; cJSON *l = pull_entry(lib, c, ep); if (!l) continue;

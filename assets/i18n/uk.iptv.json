@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Канали, фільми та серіали від вашого IPTV-провайдера",
+ "Your IPTV provider": "Ваш IPTV-провайдер",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Пряме ТБ, фільми та серіали від вашого IPTV-провайдера. Телевізор сам завантажує їх через ваше домашнє підключення, тож працюють і провайдери, що блокують хмарні сервери. Дані залишаються на цьому телевізорі.",
+ "Source: Xtream Codes": "Джерело: Xtream Codes",
+ "Source: M3U playlist": "Джерело: плейлист M3U",
+ "Server address": "Адреса сервера",
+ "Playlist address (M3U)": "Адреса плейлиста (M3U)",
+ "EPG address (optional)": "Адреса EPG (необов'язково)",
+ "Save and test": "Зберегти й перевірити",
+ "Refresh now": "Оновити",
+ "Remove": "Видалити",
+ "Testing…": "Перевірка…",
+ "Refreshing the lists…": "Оновлення списків…",
+ "IPTV removed from this TV.": "IPTV видалено з цього телевізора.",
+ "Not set up yet.": "Ще не налаштовано.",
+ "{n} series": "Серіалів: {n}",
+ "Could not reach the provider.": "Не вдалося зв'язатися з провайдером.",
+ "Wrong user name or password.": "Неправильне ім'я користувача або пароль.",
+ "That is not an Xtream Codes server (no user info).": "Це не сервер Xtream Codes (немає даних користувача).",
+ "That address is not an M3U playlist.": "Ця адреса не є плейлистом M3U.",
+ "The playlist has no entries.": "У плейлисті немає записів."
+}

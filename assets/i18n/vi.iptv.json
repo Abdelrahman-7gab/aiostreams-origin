@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "Kênh, phim và phim bộ từ nhà cung cấp IPTV của bạn",
+ "Your IPTV provider": "Nhà cung cấp IPTV của bạn",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "Truyền hình trực tiếp, phim và phim bộ từ nhà cung cấp IPTV của bạn. TV này tự tải chúng qua kết nối mạng ở nhà bạn, nên các nhà cung cấp chặn máy chủ đám mây vẫn dùng được. Thông tin chỉ lưu trên TV này.",
+ "Source: Xtream Codes": "Nguồn: Xtream Codes",
+ "Source: M3U playlist": "Nguồn: danh sách phát M3U",
+ "Server address": "Địa chỉ máy chủ",
+ "Playlist address (M3U)": "Địa chỉ danh sách phát (M3U)",
+ "EPG address (optional)": "Địa chỉ EPG (tùy chọn)",
+ "Save and test": "Lưu và thử",
+ "Refresh now": "Làm mới ngay",
+ "Remove": "Xóa",
+ "Testing…": "Đang thử…",
+ "Refreshing the lists…": "Đang làm mới danh sách…",
+ "IPTV removed from this TV.": "Đã xóa IPTV khỏi TV này.",
+ "Not set up yet.": "Chưa thiết lập.",
+ "{n} series": "{n} phim bộ",
+ "Could not reach the provider.": "Không kết nối được nhà cung cấp.",
+ "Wrong user name or password.": "Sai tên người dùng hoặc mật khẩu.",
+ "That is not an Xtream Codes server (no user info).": "Đây không phải máy chủ Xtream Codes (không có thông tin người dùng).",
+ "That address is not an M3U playlist.": "Địa chỉ này không phải danh sách phát M3U.",
+ "The playlist has no entries.": "Danh sách phát trống."
+}

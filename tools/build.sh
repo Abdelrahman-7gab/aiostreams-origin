@@ -4,6 +4,7 @@
 #   tools/build.sh mac            -> build/mac/aiostreams        (the Mac preview, Homebrew SDL2 + OpenGL 2.1)
 #   tools/build.sh webos          -> build/webos/aiostreams      (LG webOS, ARMv7, SDL2 + GLES2)
 #   tools/build.sh mac --run      -> build and start it
+#   IPTV=1 tools/build.sh <target> -> the "AIOStreams + IPTV" build (-DSB_IPTV=1) in build/<target>-iptv (docs/IPTV.md)
 # Third-party code (FreeType, HarfBuzz, FriBidi, cJSON, stb) is compiled once per target into
 # build/<target>/tp/libtp.a and reused until `--clean-tp`.
 set -euo pipefail
@@ -13,7 +14,9 @@ ORIGIN_BUILD="${ORIGIN_BUILD:-$ROOT/toolchain}"   # the build folder (git-ignore
 TARGET="${1:-mac}"; shift || true
 RUN=0; CLEAN_TP=0
 for a in "$@"; do case "$a" in --run) RUN=1;; --clean-tp) CLEAN_TP=1;; esac; done
-B="$ROOT/build/$TARGET"; TP="$ROOT/third_party"; mkdir -p "$B/tp" "$B/obj"
+B="$ROOT/build/$TARGET"; TP="$ROOT/third_party"
+if [ "${IPTV:-0}" = 1 ]; then B="$ROOT/build/$TARGET-iptv"; [ -d "$B/tp" ] || { [ -f "$ROOT/build/$TARGET/tp/libtp.a" ] && mkdir -p "$B" && cp -R "$ROOT/build/$TARGET/tp" "$B/tp"; } || true; fi   # (the third-party code is the same for both builds)
+mkdir -p "$B/tp" "$B/obj"
 ZIG="${ZIG:-$ORIGIN_BUILD/zig/zig}"
 SDK="${SDK:-$ORIGIN_BUILD/sdk/arm-webos-linux-gnueabi_sdk-buildroot/arm-webos-linux-gnueabi/sysroot}"
 if [ "$TARGET" = mac ]; then MACSDL="${MACSDL:-$(brew --prefix sdl2 2>/dev/null || dirname "$(dirname "$(command -v sdl2-config)")")}"; fi   # Homebrew sdl2 (or sdl2-compat)
@@ -38,6 +41,7 @@ OPT="-O2 -fno-strict-aliasing -ffunction-sections -fdata-sections"
 if [ -n "${SB_FP:-}" ]; then OPT="$OPT -fno-omit-frame-pointer -marm"; fi  # SB_FP=1: frame pointers for the profiler
 if [ -n "${SB_ASAN:-}" ]; then OPT="-O1 -g -fsanitize=address -fno-omit-frame-pointer"; B="$B-asan"; mkdir -p "$B/tp" "$B/obj"; fi  # SB_ASAN=1 tools/build.sh mac: a sanitizer build in build/mac-asan
 APPID="${APPID:-$(sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' "$ROOT/pkg/appinfo.json")}"
+[ "${IPTV:-0}" = 1 ] && TFLAGS="$TFLAGS -DSB_IPTV=1"
 CFLAGS="$OPT -std=c11 -D_GNU_SOURCE -DSB_APP_ID=\"$APPID\" -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers $TFLAGS -I$ROOT/src -I$TP/freetype/include -I$TP/harfbuzz/src -I$TP/fribidi/lib -I$TP/config/fribidi -I$TP/cjson -I$TP/stb -I$TP/qrcodegen -I$TP/webp -I$TP/crypto -I$TP/libass"
 
 # ---- built-in keys ------------------------------------------------------------------------

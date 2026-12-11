@@ -101,7 +101,11 @@ static void results_draw_state(void) {
   if (S.zone == 2 && !S.items.n) S.zone = 0; if (S.zone == 1 && !S.nsug) S.zone = 0;
 }
 /* the same title from two sources (an IMDb id and another addon's id): the same kind, name and year */
-static int same_title(const Item *a, const Item *b) { return !strcmp(a->id, b->id) || (!strcmp(a->type, b->type) && !strcasecmp(a->name, b->name) && !strncmp(a->metaLine, b->metaLine, 4)); }
+static int same_title(const Item *a, const Item *b) {
+#if SB_IPTV
+  if (!strncmp(a->id, "iptv_", 5) != !strncmp(b->id, "iptv_", 5)) return 0; /* (an IPTV title is never folded into the AIOStreams one of the same name) */
+#endif
+  return !strcmp(a->id, b->id) || (!strcmp(a->type, b->type) && !strcasecmp(a->name, b->name) && !strncmp(a->metaLine, b->metaLine, 4)); }
 /* a notice an addon sends as a result (its search failing, a missing key): not a title. Its id says so, or a name
    saying so on an id that is no title's */
 static int has_word(const char *s, const char *const *w, int n) { /* w lower-case */
@@ -198,7 +202,8 @@ static void phone_tick(void) {
   if (!S.seqKnown) { S.seqKnown = 1; S.seq = sq; return; } /* what was typed before this visit stays out */
   if (sq > S.seq) { S.seq = sq; S.phone = 1; app_glow_kick(); if (is_link(t)) { link_set(t); return; } S.link[0] = 0; snprintf(S.q, sizeof S.q, "%.40s", t); S.livePending = 0; live(); }
 }
-static void enter(const void *p) { (void)p; S.zone = (S.zone == 2 && S.items.n) ? 2 : 0; timer_start(&S.in, 0.42f); results_draw_state(); S.typedAt = app_now() - 0.8; phone_ask(); }
+static void enter(const void *p) { (void)p; S.zone = (S.zone == 2 && S.items.n) ? 2 : 0; timer_start(&S.in, 0.42f); results_draw_state(); S.typedAt = app_now() - 0.8; phone_ask(); 
+  { const char *dq = getenv("AIO_MOCK") ? getenv("SB_SEARCH_Q") : NULL; if (dq && !S.q[0]) { snprintf(S.q, sizeof S.q, "%.40s", dq); live(); } } } /* (development, mock server only: a query typed in for scripted screenshots) */
 static void kbd_stop(void);
 static void leave(void) { kbd_stop(); } /* Search keeps its query and results for when you come back (the system keyboard put away) */
 static int is_lnk(const Item *it) { return !strcmp(it->type, "link"); }
@@ -375,6 +380,10 @@ static void draw(void) {
     if (ra > 0 && tex[i]) { if (ra < 1) gfx_opacity_push(ra); ph_picture(tex[i], x, y, 236, 354, 16, WHITE_A(255)); if (ra < 1) gfx_opacity_pop(); }
     if (is_coll(it)) { const char *tg = T("Collection"); float fs = 18, tw = text_width(tg, fs, 700, 0.2f), h = 32, w = 12 + 8 + 8 + tw + 12, px = rtl ? x + 236 - 12 - w : x + 12, py = y + 354 - 12 - h; /* a collection: the app's glass tag on its poster */
       gfx_rrect(px, py, w, h, h / 2, BLACK_A(165)); gfx_ring(px, py, w, h, h / 2, 1.2f, WHITE_A(44)); gfx_circle(px + 12 + 4, py + h / 2, 4, ACC2 | 0xff000000u); text_draw(tg, px + 12 + 8 + 8, py + (h - text_line_height(fs)) / 2, fs, 700, WHITE_A(240), 0.2f, 0, ALIGN_LEFT); }
+#if SB_IPTV
+    if (!strncmp(it->id, "iptv_", 5)) { float fs = 18, tw = text_width("IPTV", fs, 800, 1.2f), h = 32, w = 13 + tw + 13, px = rtl ? x + 236 - 12 - w : x + 12, py = y + 12; /* the IPTV addon's title: said on its poster (the same name may be an AIOStreams title beside it) */
+      gfx_rrect(px, py, w, h, h / 2, RGBA(12, 11, 17, 199)); text_draw("IPTV", px + 13, py + (h - text_line_height(fs)) / 2, fs, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
+#endif
     if (pass && hp > 0 && !is_coll(it)) hold_trace_draw(x, y, 236, 354, 16, ease_apply(EASE_IN_OUT, hp));
     lift_end(lk, x, y, 236, 354, 16);
     hit_add(x, y, 236, 354 + 12 + 32, res_focus, NULL, i, 0); text_draw(L && L->name && L->name[0] ? L->name : it->name, rtl ? x + 236 - 2 : x + 2, y + 354 + 12, 25, 600, pass ? WHITE_A(255) : WHITE_A(217), 0, 232, al); if (ba < 1) gfx_opacity_pop(); }

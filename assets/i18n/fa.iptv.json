@@ -1,0 +1,23 @@
+{
+ "Channels, films and series from your IPTV provider": "کانال‌ها، فیلم‌ها و سریال‌ها از ارائه‌دهندهٔ IPTV شما",
+ "Your IPTV provider": "ارائه‌دهندهٔ IPTV شما",
+ "Live TV, films and series from your IPTV provider. This TV fetches them itself, from your home connection, so providers that block cloud servers work. The details stay on this TV.": "تلویزیون زنده، فیلم و سریال از ارائه‌دهندهٔ IPTV شما. این تلویزیون خودش آن‌ها را از اینترنت خانهٔ شما می‌گیرد، پس ارائه‌دهندگانی که سرورهای ابری را مسدود می‌کنند هم کار می‌کنند. اطلاعات روی همین تلویزیون می‌ماند.",
+ "Source: Xtream Codes": "منبع: Xtream Codes",
+ "Source: M3U playlist": "منبع: فهرست پخش M3U",
+ "Server address": "نشانی سرور",
+ "Playlist address (M3U)": "نشانی فهرست پخش (M3U)",
+ "EPG address (optional)": "نشانی EPG (اختیاری)",
+ "Save and test": "ذخیره و آزمایش",
+ "Refresh now": "تازه‌سازی",
+ "Remove": "حذف",
+ "Testing…": "در حال آزمایش…",
+ "Refreshing the lists…": "در حال تازه‌سازی فهرست‌ها…",
+ "IPTV removed from this TV.": "IPTV از این تلویزیون حذف شد.",
+ "Not set up yet.": "هنوز تنظیم نشده.",
+ "{n} series": "{n} سریال",
+ "Could not reach the provider.": "دسترسی به ارائه‌دهنده ممکن نشد.",
+ "Wrong user name or password.": "نام کاربری یا گذرواژه نادرست است.",
+ "That is not an Xtream Codes server (no user info).": "این سرور Xtream Codes نیست (اطلاعات کاربر ندارد).",
+ "That address is not an M3U playlist.": "این نشانی فهرست پخش M3U نیست.",
+ "The playlist has no entries.": "فهرست پخش خالی است."
+}
