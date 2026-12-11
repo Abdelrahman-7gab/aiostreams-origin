@@ -1,10 +1,27 @@
 # AIOStreams for LG webOS (unofficial)
 
-A native app for LG webOS TVs, webOS 3 and later. It is the
-[stremio-origin](https://github.com/stremio-origin/webos) TV app with one change: everything it shows comes
-from **your own AIOStreams server** (its Jellyfin-compatible API). No Stremio account, no Stremio Origin services.
+> **Built on top of [stremio-origin](https://github.com/stremio-origin/webos).** This is stremio-origin's fast native
+> TV app (its screens, player, seek previews, subtitles and speed), with your AIOStreams server as its data source.
+> All credit for the app itself goes to the stremio-origin authors; see [Licences and credits](#licences-and-credits).
 
-Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin or LG. Work in progress.
+A native app for LG webOS TVs. It signs in to **your own AIOStreams server** (its Jellyfin-compatible API, with
+Quick Connect, password and profiles) and shows your server's catalogs, titles, streams, Continue Watching, watched
+marks and favourites. No Stremio account needed.
+
+Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin or LG. Work in progress: tested so far on one
+LG TV (webOS TV 7, 2022 model).
+
+## Download
+Get the latest `.ipk` from the [releases page](https://github.com/Abdelrahman-7gab/native-aiostreams-webos/releases/latest),
+then install it as below.
+
+## What's different from stremio-origin
+- Sign-in is AIOStreams: your server address, then Quick Connect or user name and password (PIN), then who's watching.
+- Home, Discover, Search, title pages, episodes and the stream list come from your AIOStreams server, in its order.
+- Continue Watching, resume, watched marks and favourites sync with your server (and so with your other AIOStreams apps).
+- Settings add AIOStreams' "Auto-play the first version"; "Load previews before playing" is off, so films start at once.
+- Stremio-only parts are hidden: Trakt, local profiles, the addon page, torrents, support and update cards.
+- The sign-in keyboard's Shift key gives the address symbols (`: / ? =` ...). You can leave out `https://`.
 
 ## Install on your TV
 You need an LG account and the TV in Developer Mode:
@@ -49,9 +66,11 @@ tools/tv.sh run            # install, start and show the log (DEVICE=<your ares 
   otherwise reinstall the new `.ipk` as above.
 
 ## Privacy
-Your server address and sign-in token stay on the TV. The app talks to your AIOStreams server, plus the public
-services stremio-origin already uses for pictures, trailers, ratings and subtitles (for example TMDB images,
-Wikidata, IMDb, YouTube). It sends no crash reports or analytics.
+Your server address and sign-in token stay on the TV. The app talks to your AIOStreams server, plus public
+services for pictures, trailers, ratings and subtitles (for example TMDB images, Wikidata, IMDb, YouTube).
+Release 0.1.0 still uses some of Stremio's public services too (Cinemeta title info, its poster service and its
+OpenSubtitles search), which receive only a title's IMDb id; removing them is the next release. It sends no crash
+reports or analytics.
 
 ## Licences and credits
 This combined work is AGPL-3.0 ([LICENSE](LICENSE)); the parts from stremio-origin stay GPL-3.0 (GPLv3 §13 allows the combination).
