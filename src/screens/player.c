@@ -309,7 +309,7 @@ static MkvSession *prev_src_pick(void) {
    its seek previews; it loads meanwhile and waits on its first frame behind the art, so OK (Play now) or the share
    reached starts it at once. The time left is estimated from the pace so far. It gives up (the film starts) when no
    picture has come for 20 s, the film has none, or after 4 minutes. */
-static int pw_target(void) { const char *v = store_get("seekPreviewsWait", "0"); /* (off by default: the film opens at once, previews made meanwhile) */ if (!strcmp(v, "true")) return 70; int n = atoi(v); return n >= 50 && n <= 100 ? n : 0; }
+static int pw_target(void) { const char *v = store_get("seekPreviewsWait", "false"); /* (off by default: the film opens at once, previews made meanwhile) */ if (!strcmp(v, "true")) return 70; int n = atoi(v); return n >= 50 && n <= 100 ? n : 0; }
 static int pw_wanted(void) { return pw_target() > 0 && prev_enabled() && prev_available() && !P.adopt && !P.isTrailer && !P.isHls && !P.isP2p && !strncmp(P.url, "http", 4) && !live_title(); }
 __attribute__((weak)) void video_start_silent(int on) { (void)on; } /* (a platform without it: as before) */
 static void pw_end(const char *why) { if (!P.pw.on) return; P.pw.on = 0; video_start_silent(0); video_set_volume(100, 300); /* (its sound comes up softly as it starts) */ fprintf(stderr, "[player] previews first: %d %% of %d %% in %.1f s (%s), the film starts\n", sp_progress() < 0 ? 0 : sp_progress(), P.pw.target, now_() - P.pw.t0, why);
@@ -546,7 +546,7 @@ static void on_fmt_probe(int st, const unsigned char *b, size_t n, void *ud) {
   int styled = st >= 200 && st < 300 && t && (!strncmp(t, "[Script Info]", 13) || strstr(t, "[V4+ Styles]") || strstr(t, "[V4 Styles]") || strstr(t, "[Events]"));
   f->kind = styled ? 2 : 1; if (styled && P.open && P.mode == 2 && P.tray.kind == 4) refresh_tray(4); }
 static void fmt_probe_one(const char *u) { char tg[16]; sub_tag_url_(u, tg, sizeof tg); if (tg[0]) return; unsigned h = url_h(u); if (fmt_of(h)) return;
-  { const char *h = u + 8; size_t hl = strncmp(u, "https://", 8) ? 0 : strcspn(h, "/:?#"); if (hl < 10 || strncmp(h + hl - 9, ".strem.io", 9)) return; } /* (Stremio's own subtitle service only: free and unmetered; an account's addon may count every download against a daily allowance, so its files are tagged once one loads) */ fmt_add(h)->kind = -1; probesOut++; probesFilm++; net_get_hdr(u, "Range: bytes=0-2047", on_fmt_probe, (void *)(uintptr_t)h); }
+  if (u) return; /* AIOStreams fork: never probed ahead (stremio-origin probed only Stremio's own free subtitle service; a server's files are tagged once one loads) */ fmt_add(h)->kind = -1; probesOut++; probesFilm++; net_get_hdr(u, "Range: bytes=0-2047", on_fmt_probe, (void *)(uintptr_t)h); }
 static void fmt_probe_tick(void) { /* only while the subtitles' list is open, for the language it shows: what the viewer is looking at */
   if (P.isTrailer || P.mode != 2 || P.tray.kind != 4 || probesOut >= 3 || probesFilm >= 15) return;
   static double at; if (now_() - at < 0.25) return; at = now_(); /* (four looks a second, never every frame) */
@@ -1460,12 +1460,23 @@ static void prompt_go(int i) {
   else if (!strcmp(id, "coll")) { mark_watched(); save_progress(1); closeColl = 1; close_player(0, 0); } /* the next film: its page, its streams open */
   else go_next();
 }
+/* AIOStreams' playback settings (docs/FEATURES.md 4.3, 4.4; core/aioprefs.c keeps them in step with the server) */
+static int binge_on(void) { return strcmp(store_get("bingeWatch", "true"), "false") && strcmp(store_get("enableNextVideo", "true"), "false"); }
+static double next_countdown(void) { int c = atoi(store_get("nextCountdown", "15")); return c > 0 ? c : 15; }
+static const char *outro_mode(void) { return store_get("segmentOutro", "ask"); } /* ask, skip, none */
+static int swRun; /* titles played on in a row with no key (stillWatching) */
+static int still_watching_due(void) { int n = atoi(store_get("stillWatching", "3")); return n > 0 && swRun + 1 >= n; }
+static void play_next_on(void) { /* the countdown ran out, or the file ended: on to the next one, unless it is time to ask */
+  if (still_watching_due()) { swRun = 0; if (!paused()) video_pause(); toast(T("Are you still watching?"), 4000, NULL); fprintf(stderr, "[player] still watching? paused instead of playing on\n"); return; }
+  swRun++; next_auto(); }
 static void check_prompt(void) {
   double d = dur(); if (d <= 0 || P.seekT >= 0) return; double t = video_time(); int want = 0, big = 0;
   int skipOn = strcmp(skip_mode(), "off") != 0; /* Off: no intro / recap button at all (the next episode's card stays) */
   if (skipOn && in_seg(P.intro.has, P.intro.s, P.intro.e, t, 2) && !P.dismissed[1]) want = 1;
   else if (skipOn && in_seg(P.recap.has, P.recap.s, P.recap.e, t, 2) && !P.dismissed[2]) want = 2;
-  else if (!P.dismissed[3] && (P.next.has || P.coll.has || P.sim) && !wrong_file()) { int credits = P.outro.has ? t >= P.outro.s : (d > 600 && d - t <= 90 && d - t > 2); if (credits) { want = 3; big = 1; } }
+  else if (!P.dismissed[3] && (P.next.has || P.coll.has || P.sim) && !wrong_file()) { const char *np = store_get("nextPrompt", "credits"); int lead = atoi(store_get("nextLead", "30")); if (lead <= 0) lead = 30;
+    int useOutro = P.outro.has && !strcmp(np, "credits") && strcmp(outro_mode(), "none"); /* (credits: at the end credits when known, else the lead; end: always the lead) */
+    int credits = strcmp(np, "off") && d >= 40 && (useOutro ? t >= P.outro.s : (d - t <= lead && d - t > 2)); if (credits) { want = 3; big = 1; } }
   if (want == P.prompt.k) return;
   P.prompt.k = want; P.prompt.big = big; P.prompt.autoN = 0; P.prompt.nbtn = 0; P.prompt.nmk = 0;
   if (want == 1 || want == 2) { P.prompt.b[0].id = "skip"; snprintf(P.prompt.b[0].lb, 48, "%s", T(want == 1 ? "Skip intro" : "Skip recap")); P.prompt.b[0].to = want == 1 ? P.intro.e : P.recap.e; P.prompt.b[0].main = 0; P.prompt.nbtn = 1;
@@ -1473,7 +1484,8 @@ static void check_prompt(void) {
     if (!paused() && !strcmp(skip_mode(), "auto")) { double e = want == 1 ? P.intro.e : P.recap.e, dd = e - t - 1; P.prompt.autoN = 1; P.prompt.t0 = now_(); P.prompt.adur = dd < 2.5 ? 2.5 : dd > 6 ? 6 : dd; } }
   else if (want == 3) { P.prompt.nmk = 0; P.prompt.b[0].id = "credits"; { int o = P.prompt.nmk; snprintf(P.prompt.b[o].lb, 48, "%s", T("Watch credits")); P.prompt.b[o].main = 0; P.prompt.b[o + 1].id = P.next.has ? "next" : P.coll.has ? "coll" : "sim"; snprintf(P.prompt.b[o + 1].lb, 48, "%s", P.next.has ? T("Next episode") : P.coll.has ? T("Next film") : T("Something similar")); P.prompt.b[o + 1].main = 1; P.prompt.nbtn = o + 2; }
     /* credits + autoplay on: "Next episode" fills up and plays by itself unless you pick something */
-    if (P.next.has && strcmp(store_get("bingeWatch", "true"), "false") && strcmp(store_get("enableNextVideo", "true"), "false")) { P.prompt.autoN = 1; P.prompt.t0 = now_(); P.prompt.adur = 10; } }
+    if (P.next.has && binge_on()) { P.prompt.autoN = 1; P.prompt.t0 = now_(); P.prompt.adur = !strcmp(outro_mode(), "skip") && P.outro.has && t >= P.outro.s ? 1 : next_countdown(); } /* (credits set to skip: on almost at once) */
+    else if (!P.next.has && !strcmp(outro_mode(), "skip") && P.outro.has && t >= P.outro.s && P.outro.e < d - 2) { P.dismissed[3] = 1; P.prompt.k = 0; P.prompt.nbtn = 0; video_seek(P.outro.e); big = 0; want = 0; } }
   P.prompt.idx = P.prompt.nbtn ? P.prompt.nbtn - 1 : 0;
   if (want && big && P.mode == 0) P.mode = 3; /* the credits card takes the focus */
   if (!want && P.mode == 3) P.mode = 0;
@@ -1546,6 +1558,10 @@ static void nx_part(StreamGroup *g, int gi, void *ud) {
   (void)gi; if (P.open && P.nx.tok && (unsigned)(uintptr_t)ud == P.nx.tok && !P.nx.done) {
     /* the same bingeGroup is the addon's own word that it is the same kind of file: taken at once (the official rule) */
     if (P.nx.binge[0]) for (int i = 0; i < g->n; i++) { const Stream *s = &g->items[i]; if (s->url[0] && can_play(s) && !strcmp(s->binge, P.nx.binge)) { P.nx.best = *s; P.nx.has = 1; P.nx.bs = 1000; free(g->items); fprintf(stderr, "[player] next episode: same binge group (%s)\n", P.nx.binge); nx_finish(); return; } }
+    /* a binge group, none of the next episode's alike: the only one, else the first in order (nextFallbackFirst), else its list */
+    if (P.nx.binge[0] && g->n) { int np = 0, first = -1; for (int i = 0; i < g->n; i++) if (g->items[i].url[0] && can_play(&g->items[i])) { np++; if (first < 0) first = i; }
+      if (np == 1 || (np && strcmp(store_get("nextFallbackFirst", "true"), "false"))) { P.nx.best = g->items[first]; P.nx.has = 1; P.nx.bs = 1000; free(g->items); fprintf(stderr, "[player] next episode: no version alike, the first in order\n"); nx_finish(); return; }
+      if (np) { free(g->items); P.nx.has = 0; fprintf(stderr, "[player] next episode: no version alike, its list\n"); nx_finish(); return; } }
     /* no binge group (AIOStreams' own order is its ranking): the first playable of the addon it came from */
     if (!P.nx.binge[0] && P.saddon[0] && g->n && !strcmp(g->items[0].addon, P.saddon)) for (int i = 0; i < g->n; i++) { const Stream *s = &g->items[i]; if (s->url[0] && can_play(s)) { P.nx.best = *s; P.nx.has = 1; P.nx.bs = 1000; free(g->items); fprintf(stderr, "[player] next episode: no binge group, the first in order\n"); nx_finish(); return; } }
     for (int i = 0; i < g->n; i++) { const Stream *s = &g->items[i]; if (!s->url[0] || !can_play(s)) continue; int v = likeness(s); if (!P.nx.has || v > P.nx.bs) { P.nx.bs = v; P.nx.best = *s; P.nx.has = 1; } }
@@ -1852,7 +1868,7 @@ static void tray_data(void) {
       int up = 0; if (strlen(rel) >= 10) { struct tm tm; memset(&tm, 0, sizeof tm); if (sscanf(rel, "%d-%d-%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday) == 3) { tm.tm_year -= 1900; tm.tm_mon--; up = timegm(&tm) > nowT; } }
       if (up) snprintf(x->sub, 120, "%s", T1("Upcoming · {d}", "d", ds)); else snprintf(x->sub, 120, "%s", ds);
       snprintf(x->ov, 300, "%s", js_str(e, "overview", js_str(e, "description", "")));
-      const char *th = js_str(e, "thumbnail", NULL); if (th && *th) snprintf(x->th, 512, "%s", th); else if (!strncmp(P.id, "tt", 2) && cJSON_GetObjectItem(e, "episode")) snprintf(x->th, 512, "https://episodes.metahub.space/%s/%d/%d/w300.jpg", P.id, P.tray.season, en);
+      const char *th = js_str(e, "thumbnail", NULL); if (th && *th) snprintf(x->th, 512, "%s", th);
       { char *p = strstr(x->th, "image.tmdb.org/t/p/"); if (p) { p += 19; char *q = strchr(p, '/'); if (q) { char rest[512]; snprintf(rest, sizeof rest, "%s", q); snprintf(p, 512 - (p - x->th), "w300%s", rest); } } }
       x->on = !strcmp(js_str(e, "id", ""), P.vid);
       if (sp) { int k = 0, w = 0; const cJSON *q; cJSON_ArrayForEach(q, P.videos) { if (q == e) { w = k < WATCH_MAX && wf[k]; break; } k++; } x->hid = !x->on && (!ep_unaired(e) || (*js_str(e, "thumbnail", "") && spoil_blurable(x->th))) && spoil_hidden(P.id, js_str(e, "id", ""), w, P.next.has ? P.next.vid : NULL); } } /* (no still: nothing to blur, never a grey card) */
@@ -2053,7 +2069,7 @@ static void ss_exit(void) { P.ssOn = 0; P.lastAct = now_(); }
 static void try_next(void);
 void player_key(int k, int down) {
   if (!down) { if (P.open && P.mode == 6 && k == K_OK) hub_ok_up(); return; } /* (the hub over the picture: OK let go, a tap; held, its streams) */
-  if (!P.open) return; if (shrinkAt > 0) return; /* (going back into its box) */ app_touch();
+  if (!P.open) return; swRun = 0; /* (someone is there: stillWatching counts again) */ if (shrinkAt > 0) return; /* (going back into its box) */ app_touch();
   if (P.pw.on && k != K_BACK) { if (k == K_OK) pw_end("Play now"); return; } /* (waiting for the previews: OK plays at once, Back closes, nothing else) */
   P.lastAct = now_(); if (P.ssOn) { ss_exit(); return; } /* the key that wakes the screensaver does nothing else */
   if (P.failed && P.canNext && k == K_OK) { try_next(); return; }
@@ -2257,7 +2273,7 @@ static void prepare(const char *vid, double startAt, int keepSubs) {
   if (!strcmp(P.type, "series")) { const char *c = strrchr(P.vid, ':'); if (c && c > P.vid) { const char *q = c - 1; while (q > P.vid && *q != ':') q--; if (*q == ':') { P.season = atoi(q + 1); P.episode = atoi(c + 1); } } } /* known from the id, the metadata or not */
   memset(&P.pg.g, 0, sizeof P.pg.g); P.pg.age = 0; P.pg.certAge = -1; P.pg.guideIn = P.pg.certIn = 0; P.pg.asked = 0; P.pg.sess++; P.pg.at = P.pg.askAt = 0; mo_set(&P.pgA, 0); mo_set(&P.pgY, -10);
   mo_set(&P.artA, artWas); mo_set(&P.in, again ? 1 : 0); mo_set(&P.lnA, 1); mo_set(&P.pwA, 0); mo_set(&P.pwF, 0); P.pw.on = 0; mo_set(&P.prB, 104); mo_set(&P.subB, SB_H * pos_pct() / 100.0f); mo_set(&P.ttlX, -30); mo_set(&P.barY, 18); mo_set(&P.btnY, 24); mo_set(&P.topY, -12); mo_set(&P.prY, 20); mo_set(&P.skS, 0); mo_set(&P.ccS, 1);
-  fill_from_meta(); if (!P.logo[0] && !strncmp(P.id, "tt", 2)) snprintf(P.logo, sizeof P.logo, "https://images.metahub.space/logo/medium/%s/img", P.id);
+  fill_from_meta();
   if (!P.bg[0]) { Item it = lib_item(); sb_bg_mid(&it, P.bg, sizeof P.bg); }
 }
 static void on_p2p(void *ud, const char *url, const char *err, uint64_t size) {
@@ -2733,7 +2749,7 @@ static void coll_next_check(void) {
   for (int i = ix + 1; i < c->n; i++) if (!strcmp(c->part[i].type, "movie")) { nx = i; break; } if (nx < 0) return; /* (the next film: a franchise's shows passed over) */
   if (!c->part[nx].id[0]) { P.coll.tried = 0; return; } /* (its IMDb id on its way: asked again in a second) */
   const CollPart *x = &c->part[nx]; P.coll.has = 1; snprintf(P.coll.id, sizeof P.coll.id, "%s", x->id); snprintf(P.coll.name, sizeof P.coll.name, "%s", x->name); snprintf(P.coll.poster, sizeof P.coll.poster, "%s", x->poster);
-  snprintf(P.coll.bg, sizeof P.coll.bg, "https://images.metahub.space/background/medium/%s/img", x->id);
+  snprintf(P.coll.bg, sizeof P.coll.bg, "%s", x->poster); /* (its TMDB poster: no public image service by IMDb id) */
   char a[16], b[16]; snprintf(a, sizeof a, "%d", nx + 1); snprintf(b, sizeof b, "%d", c->n); snprintf(P.coll.part, sizeof P.coll.part, "%s", T2("Part {n} of {m}", "n", a, "m", b));
   memset(&closeCollIt, 0, sizeof closeCollIt); snprintf(closeCollIt.type, sizeof closeCollIt.type, "movie"); snprintf(closeCollIt.id, sizeof closeCollIt.id, "%s", x->id); snprintf(closeCollIt.name, sizeof closeCollIt.name, "%s", x->name); snprintf(closeCollIt.poster, sizeof closeCollIt.poster, "%s", x->poster);
   fprintf(stderr, "[player] next in its collection: %s\n", x->id); }
@@ -2857,11 +2873,12 @@ void player_tick(float dt) {
     if (vs == VID_PLAYING && at_credits() && !P.marked) { mark_watched(); save_progress(1); } /* the credits: watched, everywhere, at once */
     if (vs == VID_PLAYING && now_() - P.lastSave >= 10) save_progress(0);
     if (vs == VID_ENDED && !P.ended && live_reload("the stream ended")) vs = video_state();
-    if (vs == VID_ENDED && !P.ended) { P.ended = 1; int wf = wrong_file(); if (!wf) { scrobble_player_end(video_time(), dur(), 1); aioplay_end(video_time(), dur(), 1); } save_progress(1); mark_watched(); if (strcmp(store_get("bingeWatch", "true"), "false") && strcmp(store_get("enableNextVideo", "true"), "false") && P.next.has && !wf) P.endGoAt = now_() + 0.6; else close_player(0, 0); }
+    if (vs == VID_ENDED && !P.ended) { P.ended = 1; int wf = wrong_file(); if (!wf) { scrobble_player_end(video_time(), dur(), 1); aioplay_end(video_time(), dur(), 1); } save_progress(1); mark_watched(); if (binge_on() && P.next.has && !wf && !still_watching_due()) P.endGoAt = now_() + 0.6; else { if (binge_on() && P.next.has && !wf) toast(T("Are you still watching?"), 4000, NULL); swRun = 0; close_player(0, 0); } }
+    if (P.endGoAt && now_() >= P.endGoAt) swRun++;
     if (P.endGoAt && now_() >= P.endGoAt) { P.endGoAt = 0; go_next(); if (!P.open || P.closing) return; }
     check_prompt();
     if (P.prompt.autoN && (P.prompt.k == 1 || P.prompt.k == 2) && now_() - P.prompt.t0 >= P.prompt.adur && !paused()) prompt_go(0);
-    else if (P.prompt.autoN && P.prompt.k == 3 && now_() - P.prompt.t0 >= 10) { P.prompt.autoN = 0; next_auto(); }
+    else if (P.prompt.autoN && P.prompt.k == 3 && now_() - P.prompt.t0 >= P.prompt.adur && !paused()) { P.prompt.autoN = 0; play_next_on(); }
     if (!P.live) return; /* a new episode is being found */
     const char *r = res_of_video(video_width(), video_height()); if (*r && !P.isTrailer) P.res = r;
     info_update();

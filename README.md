@@ -19,7 +19,10 @@ then install it as below.
 - Sign-in is AIOStreams: your server address, then Quick Connect or user name and password (PIN), then who's watching.
 - Home, Discover, Search, title pages, episodes and the stream list come from your AIOStreams server, in its order.
 - Continue Watching, resume, watched marks and favourites sync with your server (and so with your other AIOStreams apps).
-- Settings add AIOStreams' "Auto-play the first version"; "Load previews before playing" is off, so films start at once.
+- Settings add AIOStreams' playback options, synced with your server: Auto-play the first version, next-episode prompt
+  and countdown, "Are you still watching?", Find versions when a title opens. "Load previews before playing" is off,
+  so films start at once.
+- No Stremio services: title info, posters, trailers and subtitles come from your server (subtitles also from the file).
 - Stremio-only parts are hidden: Trakt, local profiles, the addon page, torrents, support and update cards.
 - The sign-in keyboard's Shift key gives the address symbols (`: / ? =` ...). You can leave out `https://`.
 
@@ -61,16 +64,14 @@ tools/tv.sh run            # install, start and show the log (DEVICE=<your ares 
 - Needs an AIOStreams server you can reach from the TV, with its Jellyfin apps option on.
 - Debrid and HTTP streams only: no torrent (P2P) engine.
 - Some stremio-origin features are hidden or idle here: Trakt (your server syncs it), local profiles,
-  the addon page, crash reports and Share logs, the support card.
+  the addon page, crash reports and Share logs, the support card, the first-start tour.
 - Updates: the app checks this project's GitHub releases; installing one needs the Homebrew Channel (rooted TVs),
   otherwise reinstall the new `.ipk` as above.
 
 ## Privacy
-Your server address and sign-in token stay on the TV. The app talks to your AIOStreams server, plus public
-services for pictures, trailers, ratings and subtitles (for example TMDB images, Wikidata, IMDb, YouTube).
-Release 0.1.0 still uses some of Stremio's public services too (Cinemeta title info, its poster service and its
-OpenSubtitles search), which receive only a title's IMDb id; removing them is the next release. It sends no crash
-reports or analytics.
+Your server address and sign-in token stay on the TV. The app talks to your AIOStreams server, plus a few public
+services for pictures, trailers and ratings (TMDB images, Wikidata, IMDb, YouTube). It uses no Stremio or
+stremio-origin service, and sends no crash reports, logs or analytics.
 
 ## Licences and credits
 This combined work is AGPL-3.0 ([LICENSE](LICENSE)); the parts from stremio-origin stay GPL-3.0 (GPLv3 §13 allows the combination).

@@ -794,6 +794,64 @@
     "Played": false,
     "PlaybackPositionTicks": 0
    }
+  },
+  {
+   "Id": "a12102000000160285ffffffff000000",
+   "Name": "Modern Family",
+   "Type": "Series",
+   "ProductionYear": 2009,
+   "CommunityRating": 8.5,
+   "Overview": "Three related families, one documentary crew.",
+   "Genres": [
+    "Comedy"
+   ],
+   "ImageTags": {
+    "Primary": "ttt1442437"
+   },
+   "BackdropImageTags": [
+    "btt1442437"
+   ],
+   "UserData": {
+    "Played": false,
+    "IsFavorite": false
+   },
+   "_view": "v-shows",
+   "PremiereDate": "2009-01-01T00:00:00Z",
+   "ProviderIds": {
+    "Imdb": "tt1442437"
+   },
+   "RemoteTrailers": [
+    {
+     "Url": "https://www.youtube.com/watch?v=pTQ2DVuXXX0",
+     "Name": "Trailer"
+    }
+   ]
+  },
+  {
+   "Id": "a1210200000002c930ffffffff000000",
+   "Name": "Family Guy",
+   "Type": "Series",
+   "ProductionYear": 1999,
+   "CommunityRating": 8.5,
+   "Overview": "The misadventures of the Griffins of Quahog.",
+   "Genres": [
+    "Comedy"
+   ],
+   "ImageTags": {
+    "Primary": "ttt0182576"
+   },
+   "BackdropImageTags": [
+    "btt0182576"
+   ],
+   "UserData": {
+    "Played": false,
+    "IsFavorite": false
+   },
+   "_view": "v-shows",
+   "PremiereDate": "1999-01-01T00:00:00Z",
+   "ProviderIds": {
+    "Imdb": "tt0182576"
+   }
   }
  ],
  "streams": {
@@ -1028,5 +1086,15 @@
   "EnableNextEpisodeAutoPlay": true,
   "PlayDefaultAudioTrack": true,
   "SubtitleMode": "Default"
+ },
+ "displayPrefs": {
+  "Id": "aiostreams-web",
+  "Client": "aiostreams-web",
+  "CustomPrefs": {
+   "nextCountdown": "10",
+   "stillWatching": "2",
+   "segmentIntro": "skip",
+   "preloadVersions": "1"
+  }
  }
 }

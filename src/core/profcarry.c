@@ -90,7 +90,7 @@ static int gotOnce, readsPending; static volatile int writeFailed, writeTaken;
 static void on_put(int st, const unsigned char *b, size_t n, void *ud) { (void)b; (void)n; (void)ud; if (st != 200) writeFailed = 1; else writeTaken = 1; } /* (taken: what was written is kept as sent only now, profcarry's tick) */
 static void put(const char *key, cJSON *changes) { if (!key[0] || !cJSON_GetArraySize(changes)) { cJSON_Delete(changes); return; }
   cJSON *o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "authKey", key); cJSON_AddStringToObject(o, "collection", "libraryItem"); cJSON_AddItemToObject(o, "changes", changes);
-  char *body = cJSON_PrintUnformatted(o); cJSON_Delete(o); net_post_json(STREMIO_API "/api/datastorePut", body, on_put, NULL); free(body); }
+  char *body = cJSON_PrintUnformatted(o); cJSON_Delete(o); (void)on_put; free(body); } /* AIOStreams fork: never sent anywhere (profcarry_on is 0) */
 static void *work(void *u) { (void)u;
   for (;;) { pthread_mutex_lock(&qmu); while (!jobs) pthread_cond_wait(&qcv, &qmu); Job *j = jobs; jobs = j->next; if (!jobs) jobsTail = &jobs; pthread_mutex_unlock(&qmu);
     const cJSON *e;
@@ -140,7 +140,7 @@ void profcarry_fetch(void) {
   for (int i = 0; i < nseen; i++) if (seen[i].mt > seen[i].got) { cJSON_AddItemToArray(ids, cJSON_CreateString(seen[i].id)); seen[i].got = seen[i].mt; if (++n == 100) break; }
   if (!n) { gotOnce = 1; cJSON_Delete(ids); return; } /* (read already, or none there: writing may start) */
   cJSON *o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "authKey", sb_auth_key()); cJSON_AddStringToObject(o, "collection", "libraryItem"); cJSON_AddItemToObject(o, "ids", ids); cJSON_AddBoolToObject(o, "all", 0);
-  char *body = cJSON_PrintUnformatted(o); cJSON_Delete(o); net_post_json(STREMIO_API "/api/datastoreGet", body, on_get, NULL); free(body); }
+  char *body = cJSON_PrintUnformatted(o); cJSON_Delete(o); (void)on_get; free(body); } /* AIOStreams fork: never asked anywhere */
 
 /* ---- writing ---- */
 static unsigned fnv(const char *s) { unsigned h = 2166136261u; for (; s && *s; s++) h = (h ^ (unsigned char)*s) * 16777619u; return h; }

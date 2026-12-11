@@ -252,10 +252,8 @@ static void on_list(int st, const unsigned char *b, size_t n, void *ud) {
   if (no) qsort(out, no, sizeof *out, cmp_os);
   r->cb(out, no, j != NULL, r->ud); net_json_free(j); free(r);
 }
-void subs_list(const char *type, const char *vid, void (*cb)(SubEntry *, int, int, void *), void *ud) {
-  char t[96], enc[400], url[600]; addon_urlenc(type, t, sizeof t); addon_urlenc(vid, enc, sizeof enc);
-  snprintf(url, sizeof url, "https://opensubtitles-v3.strem.io/subtitles/%s/%s.json", t, enc);
-  ListReq *r = malloc(sizeof *r); r->cb = cb; r->ud = ud; SubJob *j = calloc(1, sizeof *j); j->url = strdup(url); j->list = 1; j->os = 1; j->ud = r; job_start(j);
+void subs_list(const char *type, const char *vid, void (*cb)(SubEntry *, int, int, void *), void *ud) { /* AIOStreams fork: no public list; the server's subtitles come as an addon's (core/aioaddon.c) */
+  (void)type; (void)vid; cb(calloc(1, sizeof(SubEntry)), 0, 1, ud);
 }
 
 /* ---- the addons' lists: every installed subtitles addon for this video, asked with the file's hash, size and name

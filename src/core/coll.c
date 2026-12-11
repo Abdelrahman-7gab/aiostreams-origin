@@ -97,9 +97,8 @@ static int cmp_part(const void *a, const void *b) { const CollPart *x = a, *y = 
 /* all in: the titles in the order they came out, missing pictures from what is known; fewer than two is no collection */
 static void ce_finish(CEnt *e) {
   for (int i = 1; i < e->c.n; i++) for (int k = i; k > 0 && cmp_part(&e->c.part[k - 1], &e->c.part[k]) > 0; k--) { CollPart t = e->c.part[k]; e->c.part[k] = e->c.part[k - 1]; e->c.part[k - 1] = t; } /* (stable: same year, TMDB's own order) */
-  for (int i = 0; i < e->c.n; i++) { CollPart *p = &e->c.part[i]; if (!p->poster[0] && p->id[0]) snprintf(p->poster, sizeof p->poster, "https://images.metahub.space/poster/small/%s/img", p->id); }
   /* (a franchise has no poster of its own: the Library shows the title of it that is there, never its oldest) */
-  if (e->c.n && !e->c.backdrop[0] && e->c.part[0].id[0]) snprintf(e->c.backdrop, sizeof e->c.backdrop, "https://images.metahub.space/background/medium/%s/img", e->c.part[0].id);
+  if (e->c.n && !e->c.backdrop[0] && e->c.part[0].poster[0]) snprintf(e->c.backdrop, sizeof e->c.backdrop, "%s", e->c.part[0].poster); /* (TMDB's pictures only: no public image service by IMDb id) */
   if (!e->c.name[0]) for (int i = 0; i < nmap; i++) if (!strcmp(map[i].key, e->c.key) && map[i].name[0]) { snprintf(e->c.name, sizeof e->c.name, "%s", map[i].name); break; }
   e->state = e->c.n >= 2 ? 2 : 3; e->at = app_now(); ce_save(e); ver++;
   fprintf(stderr, "[coll] %s: %s, %d titles%s\n", e->c.key, e->c.name, e->c.n, e->state == 3 ? " (not a collection)" : "");
@@ -117,7 +116,7 @@ static void ce_tt_came(int tid) {
   const char *tt = tt_of(tid); if (!tt) return; int any = 0;
   for (int k = 0; k < NCOLL; k++) { CEnt *e = &ce[k]; if (e->state != 2 && e->state != 3) continue;
     for (int i = 0; i < e->c.n; i++) { CollPart *p = &e->c.part[i]; if (p->tmdb != tid || p->id[0]) continue; any = 1;
-      if (is_tt(tt)) { snprintf(p->id, sizeof p->id, "%s", tt); if (!p->poster[0]) snprintf(p->poster, sizeof p->poster, "https://images.metahub.space/poster/small/%s/img", tt); }
+      if (is_tt(tt)) snprintf(p->id, sizeof p->id, "%s", tt);
       else { memmove(p, p + 1, sizeof(CollPart) * (size_t)(e->c.n - i - 1)); e->c.n--; i--; } }
     if (any) { if (e->c.n < 2) e->state = 3; ce_save(e); } }
   if (any) ver++;

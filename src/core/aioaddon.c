@@ -19,8 +19,8 @@ static void path(char *out, size_t n) { snprintf(out, n, "%s/aio.json", plat_dat
 void aio_store_load(void) { char p[1200]; path(p, sizeof p); aio_session_init(&AIO); aio_load(&AIO, p); }
 void aio_store_save(void) { char p[1200]; path(p, sizeof p); aio_save(&AIO, p); }
 static void signout_work(void *ud) { aio_sign_out(ud); } /* (the server ends the token; it may be slow or away) */
-void aio_store_forget(void) { char p[1200]; path(p, sizeof p); AioSession *c = malloc(sizeof *c); if (c) { *c = AIO; aio_bg(signout_work, free, c); }
-  AIO.token[0] = 0; aio_sign_out(&AIO); unlink(p); } /* (no token left: aio_sign_out only forgets it here) */
+void aio_store_forget(void) { AioSession *c = malloc(sizeof *c); if (c) { *c = AIO; aio_bg(signout_work, free, c); }
+  AIO.token[0] = 0; aio_sign_out(&AIO); aio_store_save(); } /* (no token left: aio_sign_out only forgets the token and user here; the server's address stays, prefilled at the next sign-in) */
 
 typedef struct { void (*work)(void *); void (*done)(void *); void *ud; } BgJob;
 static void bg_done(int st, const unsigned char *b, size_t len, void *u) { (void)st; (void)b; (void)len; BgJob *j = u; if (j->done) j->done(j->ud); free(j); }
@@ -61,6 +61,8 @@ static cJSON *meta_of(const AioSession *s, const AioItem *it, int full) {
   if (it->runtime_ticks > 0) { char r[24]; snprintf(r, sizeof r, "%lld min", it->runtime_ticks / AIO_TICKS_PER_MS / 60000); cJSON_AddStringToObject(m, "runtime", r); }
   if (it->genres) { cJSON *g = cJSON_AddArrayToObject(m, "genres"); char b[1024]; snprintf(b, sizeof b, "%s", it->genres);
     for (char *t = strtok(b, ","); t; t = strtok(NULL, ",")) { while (*t == ' ') t++; if (*t) cJSON_AddItemToArray(g, cJSON_CreateString(t)); } }
+  if (it->trailers) { cJSON *tr = cJSON_AddArrayToObject(m, "trailers"); char b[256]; snprintf(b, sizeof b, "%s", it->trailers); /* (the server's RemoteTrailers: core/trailer.c plays them) */
+    char *sv; for (char *t = strtok_r(b, ",", &sv); t; t = strtok_r(NULL, ",", &sv)) { cJSON *x = cJSON_CreateObject(); cJSON_AddStringToObject(x, "source", t); cJSON_AddStringToObject(x, "type", "Trailer"); cJSON_AddItemToArray(tr, x); } }
   cJSON_AddBoolToObject(m, "aioPlayed", it->played); cJSON_AddBoolToObject(m, "aioFavourite", it->favorite);
   if (it->position_ticks > 0) cJSON_AddNumberToObject(m, "aioPos", (double)(it->position_ticks / AIO_TICKS_PER_MS));
   return m;

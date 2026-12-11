@@ -27,7 +27,7 @@ static void cpy(char *d, size_t cap, const char *s) { snprintf(d, cap, "%s", s ?
 /* ---- small caches: a key, when, and a JSON value (owned) ------------------------------------- */
 #define MEMO_N 24
 typedef struct { char key[96]; double at; cJSON *v; } Memo;
-static Memo imdbCache[MEMO_N], imdbFail[MEMO_N], ytCache[MEMO_N], ytFail[MEMO_N], ytCap[MEMO_N], cineYt[MEMO_N], trCache[MEMO_N];
+static Memo imdbCache[MEMO_N], imdbFail[MEMO_N], ytCache[MEMO_N], ytFail[MEMO_N], ytCap[MEMO_N], trCache[MEMO_N];
 static cJSON *memo_get(Memo *m, const char *key, double maxAge) {
   double t = now_s();
   for (int i = 0; i < MEMO_N; i++) if (m[i].v && !strcmp(m[i].key, key)) return t - m[i].at < maxAge ? m[i].v : NULL;
@@ -95,7 +95,6 @@ typedef struct Job {
   int got; cJSON *imdbList, *caps;   /* IMDb and the captioned YouTube cuts, asked side by side */
   int imdbTry; double imdbRetryAt;
   int capsLeft, capsFired; double capsCapAt;
-  int cineTi;
   struct Job *next;
 } Job;
 static Job *jobs; static unsigned nextTok = 1;
@@ -273,11 +272,11 @@ static void yt_resolve(Job *j, const char *vid, YtUrlCb cb) {
 static int score(const cJSON *v) {
   const char *nm = js_str(v, "name", ""); int run = (int)js_num(v, "run", 0);
   char low[256]; size_t i = 0; for (; nm[i] && i < sizeof low - 1; i++) low[i] = (char)lower(nm[i]); low[i] = 0;
-  return (js_bool(v, "trailer", 0) ? 100 : 0) + (strstr(low, "official") ? 20 : 0) + (strstr(low, "trailer") ? 10 : 0) + (run >= 50 ? 5 : 0) + (cJSON_GetArraySize(js_arr(v, "subs")) ? 15 : 0);
+  return (js_bool(v, "own", 0) ? 200 : 0) + (js_bool(v, "trailer", 0) ? 100 : 0) + (strstr(low, "official") ? 20 : 0) + (strstr(low, "trailer") ? 10 : 0) + (run >= 50 ? 5 : 0) + (cJSON_GetArraySize(js_arr(v, "subs")) ? 15 : 0);
 }
 /* the videos worth playing, best first: real trailers, "official" ones, captions, a sane length (no 15 s teasers) */
 static cJSON *imdb_list(const cJSON *j) {
-  const cJSON *e; cJSON *list = cJSON_CreateArray();
+  const cJSON *e; cJSON *list = cJSON_CreateArray(); const char *tid = js_str(js_obj(js_obj(j, "data"), "title"), "id", "");
   cJSON_ArrayForEach(e, js_arr(js_obj(js_obj(js_obj(j, "data"), "title"), "primaryVideos"), "edges")) {
     const cJSON *n = js_obj(e, "node"); if (!n) continue;
     const char *ct = js_str(js_obj(n, "contentType"), "id", "");
@@ -302,6 +301,7 @@ static cJSON *imdb_list(const cJSON *j) {
     }
     cJSON_AddStringToObject(v, "name", js_str(js_obj(n, "name"), "value", "Trailer")); cJSON_AddNumberToObject(v, "run", js_num(js_obj(n, "runtime"), "value", 0));
     cJSON_AddBoolToObject(v, "trailer", strstr(ct, "trailer") != NULL);
+    cJSON_AddBoolToObject(v, "own", *tid && !strcmp(js_str(js_obj(n, "primaryTitle"), "id", ""), tid)); /* the title's own video first: a series' list also holds its episodes' clips, some of another show (Modern Family's has a Family Guy clip, from a crossover episode) */
     cJSON_AddStringToObject(v, "lo", lo); cJSON_AddStringToObject(v, "hi", hi); cJSON_AddStringToObject(v, "full", full); cJSON_AddStringToObject(v, "hls", hls);
     cJSON_AddItemToObject(v, "subs", subs);
     if (*lo || *hi || *full) cJSON_AddItemToArray(list, v); else cJSON_Delete(v);
@@ -329,7 +329,7 @@ static void on_imdb(int st, const unsigned char *body, size_t len, void *ud) {
   imdb_done(j, list); job_unref(j);
 }
 static void imdb_ask(Job *j) {
-  char q[512]; snprintf(q, sizeof q, "query{title(id:\"%s\"){primaryVideos(first:10){edges{node{name{value} runtime{value} contentType{id} playbackURLs{url mimeType videoDefinition} timedTextTracks{url type displayName{value}}}}}}}", j->imdb);
+  char q[512]; snprintf(q, sizeof q, "query{title(id:\"%s\"){id primaryVideos(first:10){edges{node{name{value} primaryTitle{id} runtime{value} contentType{id} playbackURLs{url mimeType videoDefinition} timedTextTracks{url type displayName{value}}}}}}}", j->imdb);
   cJSON *b = cJSON_CreateObject(); cJSON_AddStringToObject(b, "query", q); char *body = cJSON_PrintUnformatted(b); cJSON_Delete(b);
   net_post_hdr_t(IMDB_GQL, body, "application/json", "x-imdb-client-name: imdb-web-next\nUser-Agent: Mozilla/5.0", 10000, on_imdb, j);
   free(body);
@@ -402,7 +402,7 @@ static void decide(Job *j) {
     /* IMDb's trailer has no captions: a YouTube cut's captions fit only the IMDb trailer of the same length (±2 s) */
     const cJSON *v;
     cJSON_ArrayForEach(v, list) {
-      int run = (int)js_num(v, "run", 0); if (!js_bool(v, "trailer", 0) || !run) continue;
+      int run = (int)js_num(v, "run", 0); if (!js_bool(v, "trailer", 0) || !run || (js_bool(v0, "own", 0) && !js_bool(v, "own", 0))) continue; /* (never another title's clip because its length matched: Modern Family got a Family Guy clip of a captioned cut's length) */
       const cJSON *c; cJSON_ArrayForEach(c, j->caps) { double d = run - js_num(c, "len", 0); if (d <= 2 && d >= -2) { imdb_reply(j, v, js_arr(c, "subs")); return; } }
     }
     imdb_reply(j, v0, NULL); return;
@@ -416,33 +416,12 @@ static void with_yt(Job *j) {
   imdb_trailers(j);
 }
 
-/* ---- every YouTube trailer Cinemeta knows for a title (movie, then series) ------------------------- */
+/* ---- the YouTube ids a title page names (AIOStreams fork: the server's RemoteTrailers; no public lookup) ---- */
 static int add_ids(Job *j, const cJSON *arr) {
   const cJSON *t; cJSON_ArrayForEach(t, arr) { if (j->nyt >= 5) break; const char *s = js_str(t, "source", ""); if (!*s) s = js_str(t, "ytId", "");
     if (!*s || !valid_yt(s)) continue; int dup = 0; for (int i = 0; i < j->nyt; i++) if (!strcmp(j->yt[i], s)) dup = 1;
     if (!dup) cpy(j->yt[j->nyt++], sizeof j->yt[0], s); }
   return j->nyt;
-}
-static void cine_next(Job *j);
-static void on_cine(int st, const unsigned char *body, size_t len, void *ud) {
-  Job *j = ud; cJSON *r = st > 0 ? net_json(body) : NULL; const cJSON *m = js_obj(r, "meta");
-  j->nyt = 0; add_ids(j, js_arr(m, "trailers")); add_ids(j, js_arr(m, "trailerStreams"));
-  cJSON_Delete(r);
-  if (j->nyt) { cJSON *ids = cJSON_CreateArray(); for (int i = 0; i < j->nyt; i++) cJSON_AddItemToArray(ids, cJSON_CreateString(j->yt[i])); memo_put(cineYt, j->imdb, ids); with_yt(j); }
-  else cine_next(j);
-  job_unref(j);
-}
-static void cine_next(Job *j) {
-  static const char *types[] = { "movie", "series" };
-  if (j->cineTi >= 2) { with_yt(j); return; }
-  char u[256]; snprintf(u, sizeof u, "https://v3-cinemeta.strem.io/meta/%s/%s.json", types[j->cineTi++], j->imdb);
-  j->refs++; net_get_hdr(u, "User-Agent: " WEB_UA "\nAccept: */*", on_cine, j);
-}
-static void cinemeta_yt(Job *j) {
-  if (!valid_tt(j->imdb, 1, 20)) { with_yt(j); return; }
-  const cJSON *c = memo_get(cineYt, j->imdb, 1e12), *s;
-  if (c) { j->nyt = 0; cJSON_ArrayForEach(s, c) if (cJSON_IsString(s) && j->nyt < 8) cpy(j->yt[j->nyt++], sizeof j->yt[0], s->valuestring); with_yt(j); return; }
-  cine_next(j);
 }
 
 /* ---- the API ----------------------------------------------------------------------------------------- */
@@ -455,7 +434,7 @@ unsigned trailer_find(const char *imdbId, const char *ytIds, int lowQuality, Tra
   else {
     char buf[200]; cpy(buf, sizeof buf, ytIds);
     for (char *s = strtok(buf, ","); s && j->nyt < 8; s = strtok(NULL, ",")) if (valid_yt(s)) cpy(j->yt[j->nyt++], sizeof j->yt[0], s);
-    if (j->nyt || !j->imdb[0]) with_yt(j); else cinemeta_yt(j);
+    with_yt(j); /* (YouTube ids from the page, else IMDb's trailer by the IMDb id) */
   }
   unsigned tok = j->tok; job_unref(j); /* the start's own ref */
   return tok;

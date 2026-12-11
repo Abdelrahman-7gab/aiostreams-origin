@@ -10,6 +10,7 @@
 #include "core/bgtrailer.h"
 #include "screens/homeedit.h"
 #include "core/trailer.h"
+#include "core/stremio.h"
 #include "core/video.h"
 #include "core/pace.h"
 #include "ui/gfx.h"
@@ -51,7 +52,7 @@ static void place(void) {
 }
 static void h_load(const char *url, const char *mime, const char *titleId, void *ud) {
   (void)mime; (void)titleId; (void)ud; if (player_open()) return;
-  fprintf(stderr, "[trailer] background %s\n", url);
+  fprintf(stderr, "[trailer] background (%s)\n", sb_host_class(url));
   B.unloadLater = 0; video_load(url); B.own = 1; B.live = 0; B.backing = 0; B.held = 0; B.resumes = 0;
   B.quiet = 1; /* silent until it shows (set once the media is loaded) */
 }

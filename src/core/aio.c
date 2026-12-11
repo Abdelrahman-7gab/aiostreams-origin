@@ -611,7 +611,7 @@ void aio_item_free(AioItem *it)
                   &it->season_id, &it->overview, &it->official_rating, &it->premiere_date, &it->genres,
                   &it->tag_primary, &it->tag_thumb, &it->tag_logo, &it->tag_backdrop, &it->series_primary_tag,
                   &it->parent_backdrop_id, &it->parent_backdrop_tag, &it->parent_thumb_id, &it->parent_thumb_tag,
-                  &it->last_played, &it->imdb, &it->tmdb};
+                  &it->last_played, &it->imdb, &it->tmdb, &it->trailers};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++) free(*f[i]);
     memset(it, 0, sizeof *it);
 }
@@ -682,6 +682,21 @@ static void parse_item(const cJSON *o, AioItem *it)
     const cJSON *pid = cJSON_GetObjectItemCaseSensitive(o, "ProviderIds");
     it->imdb = sdup(jstr(pid, "Imdb"));
     it->tmdb = sdup(jstr(pid, "Tmdb"));
+    { /* RemoteTrailers [{Url}] -> YouTube ids (watch?v=, youtu.be/, /embed/) */
+        char ids[256] = "";
+        const cJSON *t;
+        cJSON_ArrayForEach(t, cJSON_GetObjectItemCaseSensitive(o, "RemoteTrailers")) {
+            const char *u = jstr(t, "Url"), *p = NULL;
+            if (!u) continue;
+            if ((p = strstr(u, "v=")) != NULL) p += 2;
+            else if ((p = strstr(u, "youtu.be/")) != NULL) p += 9;
+            else if ((p = strstr(u, "/embed/")) != NULL) p += 7;
+            size_t l = p ? strspn(p, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") : 0;
+            size_t have = strlen(ids);
+            if (l == 11 && have + 13 < sizeof ids) snprintf(ids + have, sizeof ids - have, "%s%.11s", have ? "," : "", p);
+        }
+        it->trailers = ids[0] ? sdup(ids) : NULL;
+    }
     const cJSON *ext = cJSON_GetObjectItemCaseSensitive(o, "aiostreams");
     it->genre_required = jbool(ext, "genreRequired", 0);
     const char *show = jstr(ext, "showWatchedAt"); /* queries.ts watchedAt() */

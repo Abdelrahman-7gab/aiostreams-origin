@@ -26,7 +26,7 @@ static PersonMem pmem[8]; static int pmemN;
 static void person_show(const PersonMem *m) {
   itemlist_clear(&G.items); G.items.items = calloc(MAXPT, sizeof(Item)); G.items.n = 0;
   for (int i = 0; i < m->n; i++) { Item *it = &G.items.items[G.items.n++]; snprintf(it->id, sizeof it->id, "%s", m->t[i].id); snprintf(it->type, sizeof it->type, "%s", m->t[i].type); snprintf(it->name, sizeof it->name, "%s", m->t[i].name);
-    snprintf(it->poster, sizeof it->poster, "https://images.metahub.space/poster/small/%s/img", m->t[i].id); }
+    } /* (no poster: the AIOStreams fork asks no public image service by IMDb id; the card shows its stand-in) */
   G.loading = 0; G.empty = G.items.n == 0; timer_start(&G.fade, 0.3f); G.idx = 0; G.ring.shown = 0;
 }
 static void on_person(int st, const unsigned char *body, size_t len, void *ud) {

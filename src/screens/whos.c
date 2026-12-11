@@ -2,6 +2,7 @@
    a profile's editor; and a second, small one: the top bar's strip. Everything a profile is comes from
    core/profiles.c; this file only shows it and asks for changes. Words are names only. */
 #include "core/stremio.h"
+#include "core/aioaddon.h"
 #include "screens/whos.h"
 #include "screens/player.h"
 #include "screens/welcome.h"
@@ -375,6 +376,11 @@ static Screen page = { NULL, NULL, key, tick, draw, NULL, NULL, text_in, origin,
 static struct { int on, landed; double at, landAt; float sx, sy, sd; char id[12]; } X;
 void whos_bar_face(float cx, float cy, float d, float focus) {
   if ((W.choosing && W.chooseAt > 0) || (X.on && !(X.landed && app_now() - X.landAt > 0.48))) return; /* (its own face is on its way there) */
+  if (sb_signed_in() && AIO.user_name[0]) { /* AIOStreams fork: the AIOStreams user's initial on a disc of their colour (by their name), not a local profile's face */
+    unsigned h = 2166136261u; for (const char *c = AIO.user_name; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u; uint32_t g, f; face_colors((int)(h >> 8) % FACE_PALETTES, &g, &f);
+    char in[8]; size_t n = 1; while ((AIO.user_name[n] & 0xc0) == 0x80 && n < 4) n++; snprintf(in, sizeof in, "%.*s", (int)n, AIO.user_name); if (n == 1 && in[0] >= 'a' && in[0] <= 'z') in[0] -= 32;
+    float dd = d * (1 + 0.06f * focus); int px = (int)(dd * 0.5f); gfx_circle(cx, cy, dd / 2, g); text_draw(in, cx, cy - text_line_height(px) / 2.0f, px, 800, WHITE_A(240), 0, 0, ALIGN_CENTER);
+    if (focus > 0.01f) gfx_ring_out(cx - dd / 2 - 1, cy - dd / 2 - 1, dd + 2, dd + 2, dd / 2 + 1, 2.5f, col_alpha(0xffffffffu, 0.85f * focus)); return; }
   const Profile *p = profiles_get(profiles_active()); if (!p) return;
   /* now and then a look round or a double blink: alive, never moving from its place */
   static double funAt = 14, funGo; static int fun; double now = app_now(); if (now > funAt) { funGo = now; fun ^= 1; funAt = now + 24 + fmod(now * 7.3, 16); }

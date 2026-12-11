@@ -107,6 +107,7 @@ typedef struct {
     long long aired_at;                 /* epoch s: PremiereDate; 0 unknown */
     int user_rating;                    /* UserData.Rating 0-10, -1 none */
     char *imdb, *tmdb;                  /* ProviderIds.Imdb ("tt123"), .Tmdb; NULL when the server gives none */
+    char *trailers;                     /* RemoteTrailers as YouTube ids, comma-joined; NULL when none */
 } AioItem;
 typedef struct { AioItem *items; int count; int total; } AioItemList;
 void aio_item_free(AioItem *it);

@@ -131,17 +131,8 @@ static void on_key(int k) { if (saver_on()) { app_activity(); return; } app_acti
 }
 /* the phone's account: this TV follows it (signed out, or another user: signed in as the phone is, its addons and
    library brought down and Home made again, as a sign-in here); the same user, or a phone signed out: left as it is */
-static void on_account(const char *ak, const char *userJson) { app_activity();
-  if (!ak || !*ak) return; cJSON *u = cJSON_Parse(userJson ? userJson : ""); const cJSON *id = cJSON_GetObjectItemCaseSensitive(u, "_id");
-  int same = sb_signed_in() && cJSON_IsString(id) && sb_user_id() && !strcmp(sb_user_id(), id->valuestring); cJSON_Delete(u);
-  if (same || (sb_signed_in() && !strcmp(sb_auth_key(), ak))) return;
-  app_overlay_close(); /* (the sign-in opens: nothing left over it) */
-  fprintf(stderr, "[cast] account from the phone: %s\n", sb_signed_in() ? "another user" : "signing in");
-  if (player_open()) player_cast(4, 0);
-  if (sb_signed_in()) { sb_forget_local(); board_invalidate(); }
-  toast(T("Signing in with your phone\xe2\x80\x99s account"), 2500, NULL);
-  extern void login_finish(const char *); if (SCR != SCR_LOGIN) app_go(SCR_LOGIN, NULL, 1); login_finish(ak); /* the sign-in's own loading, then Home */
-}
+static void on_account(const char *ak, const char *userJson) { app_activity(); (void)userJson; /* AIOStreams fork: a phone's Stremio account is never taken (sign-in is the AIOStreams server's only) */
+  if (ak && *ak) fprintf(stderr, "[cast] a phone sent a Stremio account: ignored\n"); }
 static void on_pref(const char *k, const char *v) { app_activity(); static double saidAt = -10;
   if (profiles_on() && !profiles_is_main() && store_is_person_key(k)) { store_root_set(k, v); return; } /* (a phone's settings are main's: never whichever extra profile is in use) */
   if (settings_apply_pref(k, v) && !player_open() && app_now() - saidAt > 3) { saidAt = app_now(); toast(T("Settings updated from your phone"), 2000, NULL); } } /* (once for a phone's settings sent together: each one changed had its own toast, nine at a connect) */ /* (one short notice, no key cap before it; none while a title plays: the change shows itself, the subtitles moving or changing) */

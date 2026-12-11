@@ -176,7 +176,10 @@ NetResp mock_request(const char *method, const char *url, const char *body, size
     r = wide ? png(a, 320, 180, url) : png(a, 120, 180, url); }
   else if (!strncmp(path, "/Sessions/", 10) || !strncmp(path, "/UserItems/", 11) || !strncmp(path, "/Users/Configuration", 20)) {
     fprintf(stderr, "[mock] %s %s %s\n", method, path, body ? body : ""); r = answer(204, NULL, url); }
-  else if (!strncmp(path, "/video/", 7) || !strncmp(path, "/DisplayPreferences/", 20)) r = answer(!strncmp(path, "/video/", 7) ? 200 : 404, NULL, url); /* (the player's look at a file; the web client's settings: none) */
+  else if (!strncmp(path, "/DisplayPreferences/", 20)) { /* the web client's settings document (core/aioprefs.c): mock.json's "displayPrefs", replaced by a POST (this run only) */
+    if (!strcmp(method, "POST") && in) { cJSON_DeleteItemFromObject(db, "displayPrefs"); cJSON_AddItemToObject(db, "displayPrefs", cJSON_Duplicate(in, 1)); fprintf(stderr, "[mock] %s %s %s\n", method, path, body); r = answer(204, NULL, url); }
+    else { cJSON *d = cJSON_GetObjectItem(db, "displayPrefs"); if (!d) { d = cJSON_AddObjectToObject(db, "displayPrefs"); cJSON_AddStringToObject(d, "Id", path + 20); cJSON_AddStringToObject(d, "Client", "aiostreams-web"); cJSON_AddObjectToObject(d, "CustomPrefs"); } r = json(d, url); } }
+  else if (!strncmp(path, "/video/", 7)) r = answer(200, NULL, url); /* (the player's look at a file) */
   else { fprintf(stderr, "[mock] no answer for %s %s\n", method, path); r = answer(404, strdup("{\"Message\":\"Not in the mock\"}"), url); }
 out:
   pthread_mutex_unlock(&mu); cJSON_Delete(in); return r;

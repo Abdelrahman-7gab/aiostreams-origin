@@ -7,6 +7,7 @@
 #include "core/store.h"
 #include "core/tmdb.h"
 #include "core/json.h"
+#include "core/stremio.h" /* sb_host_class: a picture's address is never logged (the server's carry its address) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -170,17 +171,8 @@ static void load_(Img *im) {
   else if (!data) { char nk[2100]; snprintf(nk, sizeof nk, "neg:%s", im->src); char np[1200];
     if (cache_file(nk, 86400, np, sizeof np)) { __atomic_add_fetch(&stNeg, 1, __ATOMIC_RELAXED); im->gone = 1; im->fails++; im->failAt = mono_s(); im->state = 3; return; } /* missing yesterday: not asked again for a day */
     int st; data = net_fetch_sync(im->src, &len, &st, 20000); fromNet = 1;
-    if (!data && strstr(im->src, "images.metahub.space/")) { /* Metahub down, or without it: the same picture from TMDB, by the IMDb id in its address (kept under Metahub's) */
-      const char *tt = strstr(im->src, "/tt"), *kind = strstr(im->src, "/background/") ? "backdrop_path" : strstr(im->src, "/poster/") ? "poster_path" : NULL;
-      char id[16] = ""; if (tt) { size_t k = 1; while (k < 14 && tt[k] && tt[k] != '/') k++; snprintf(id, sizeof id, "%.*s", (int)(k - 1), tt + 1); }
-      char path[64], url[1200], hdr[480]; snprintf(path, sizeof path, "/find/%s?external_source=imdb_id", id);
-      if (kind && id[0] && tmdb_call_any(path, url, sizeof url, hdr, sizeof hdr)) { size_t fl = 0; int fs = 0; unsigned char *fb = net_fetch_sync_hdr(url, hdr[0] ? hdr : NULL, &fl, &fs, 10000);
-        cJSON *j = fb ? cJSON_Parse((const char *)fb) : NULL; free(fb); const char *pp = NULL;
-        const char *arr[] = { "movie_results", "tv_results" }; for (int a = 0; a < 2 && !pp; a++) { const cJSON *r = cJSON_GetArrayItem(js_arr(j, arr[a]), 0); const char *v = js_str(r, kind, ""); if (*v) pp = v; }
-        if (pp) { char alt[400]; snprintf(alt, sizeof alt, "https://image.tmdb.org/t/p/%s%s", kind[0] == 'b' ? "w1280" : "w500", pp); int s2; data = net_fetch_sync(alt, &len, &s2, 20000); if (data) { st = 200; fprintf(stderr, "[img] Metahub had none: TMDB's %s for %s\n", kind[0] == 'b' ? "backdrop" : "poster", id); } }
-        cJSON_Delete(j); } }
     if (!data && (st == 404 || st == 410)) { cache_write(nk, (const unsigned char *)"1", 1); im->gone = 1; } } /* (the host has no such picture: remembered, never retried) */
-  if (!data || len < 64) { fprintf(stderr, "[img] failed %s\n", im->src); free(data); im->fails++; im->failAt = mono_s(); im->state = 3; return; }
+  if (!data || len < 64) { fprintf(stderr, "[img] failed (%s)\n", sb_host_class(im->src)); free(data); im->fails++; im->failAt = mono_s(); im->state = 3; return; }
   __atomic_add_fetch(fromNet ? &stNet : &stOrig, 1, __ATOMIC_RELAXED);
   dec_enter(); decode_part(im, data, len, fromNet, key); dec_leave();
   if (im->saveLater) { im->saveLater = 0; /* the small copy's encoding (tens of ms on the TV) no longer holds one of the two decode slots */
@@ -219,7 +211,7 @@ static unsigned char *jpeg_scaled(const Img *im, const unsigned char *data, size
 #endif
 static void decode_part(Img *im, unsigned char *data, size_t len, int fromNet, const char *key) {
   int w, h, ch = 4; unsigned char *px;
-  if (len > 12 && !memcmp(data, "RIFF", 4) && !memcmp(data + 8, "WEBP", 4)) { /* metahub serves WebP: decoded straight at the size it is shown (a third of the work for a poster) */
+  if (len > 12 && !memcmp(data, "RIFF", 4) && !memcmp(data + 8, "WEBP", 4)) { /* WebP: decoded straight at the size it is shown (a third of the work for a poster) */
     int w0 = 0, h0 = 0; px = NULL;
     if (WebPGetInfo(data, len, &w0, &h0) && w0 > 0 && h0 > 0 && im->w > 0 && im->h > 0) {
       float sx = (float)im->w / w0, sy = (float)im->h / h0, sc = sx > sy ? sx : sy; /* (cover: the larger factor) */
@@ -234,7 +226,7 @@ static void decode_part(Img *im, unsigned char *data, size_t len, int fromNet, c
   if (px && fromNet) { int shownBig = !(im->fit >= 0) && (long)im->w * im->h > 1280L * 720; /* (no small copy is kept for those) */
     if (len <= 300 * 1024 || shownBig || !strncmp(im->src, "file://", 7)) cache_write(key, data, len); } /* a big original is not kept when its small copy is: a 783 KB backdrop pushed out dozens of posters */
   free(data);
-  if (!px) { fprintf(stderr, "[img] undecodable %s\n", im->src); im->fails++; im->failAt = mono_s(); im->state = 3; return; }
+  if (!px) { fprintf(stderr, "[img] undecodable (%s)\n", sb_host_class(im->src)); im->fails++; im->failAt = mono_s(); im->state = 3; return; }
   if (im->wantPal && !im->palReady) { int st = 1; while ((w / st) * (h / st) > 40000) st++; palette_of(px, w, h, im->palAlpha, st, &im->pal); im->palReady = 1; }
   if (im->fit >= 0) { /* the exact box: crop (or stretch), scale, round the corners (fit 10 + shape: softened too) */
     int shape = im->fit % 10; float cx = 0, cy = 0, cw = (float)w, ch = (float)h, ba = (float)im->w / im->h, ta = (float)w / h;
@@ -302,7 +294,7 @@ void img_prefetch_mode(int on) { pfMode = on; }
 static Img *request_as(const char *key, const char *src, int w, int h, int fit, float radius) {
   unsigned hs = fnv(key); Img *im = find(key, hs);
   if (im) { im->lastUse = frameNo; if (!pfMode && im->pfOnly) { im->pfOnly = 0; if (!im->tex) im->askAt = mono_s(); } /* (wanted on screen from now: its wait counts from here) */ if (im->state == 5) enqueue(im);
-    if (im->state == 3 && !im->gone && im->fails > 0 && im->fails < 6 && mono_s() - im->failAt > 1.5 * (1 << (im->fails - 1))) { fprintf(stderr, "[img] again (%d) %s\n", im->fails, im->src); enqueue(im); } /* failed (a network blip): asked for again, it tries again after 1.5, 3, 6, 12, 24 s */
+    if (im->state == 3 && !im->gone && im->fails > 0 && im->fails < 6 && mono_s() - im->failAt > 1.5 * (1 << (im->fails - 1))) { fprintf(stderr, "[img] again (%d) (%s)\n", im->fails, sb_host_class(im->src)); enqueue(im); } /* failed (a network blip): asked for again, it tries again after 1.5, 3, 6, 12, 24 s */
     if (!im->wantTex) { im->wantTex = 1; if (im->state == 2 && !im->tex && !im->px) { if (im->evictAt > 0 && mono_s() - im->evictAt < 10) stRe++; im->askAt = mono_s(); im->state = 0; enqueue(im); } } /* it was loaded for its colours only (or let go): now load it to draw */
     return im; }
   if (pfMode && usedBytes > budgetBytes * 9 / 10) return NULL; /* a look-ahead never crowds out what is on screen */

@@ -18,7 +18,7 @@ static const struct { const char *list, *type, *title, *key; } ROWS[6] = {
 int traktrows_is(const char *url) { return url && !strncmp(url, PFX, strlen(PFX)); }
 int traktrows_official(void) {
   cJSON *a = sb_addons(); const cJSON *ad; if (!a) return 0;
-  cJSON_ArrayForEach(ad, a) { const char *u = js_str(ad, "transportUrl", ""); if (strstr(u, "strem.io/trakt/addon/")) return 1; }
+  cJSON_ArrayForEach(ad, a) { const char *u = js_str(ad, "transportUrl", ""); if (strstr(u, "/trakt/addon/")) return 1; }
   return 0; }
 static int wanted(void) { return scrobble_state() == TRAKT_LINKED && strcmp(store_get("traktRows", "true"), "false") && !traktrows_official(); }
 int traktrows_defs(CatalogDef *out, int max) {

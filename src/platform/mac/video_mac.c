@@ -5,6 +5,7 @@
    sets the picture's size (1920x800 otherwise), SB_VID_DUR its length in seconds, SB_VID_START where the first load starts, SB_VID_SUBS=1 adds two subtitle
    tracks in the file. */
 #include "core/video.h"
+#include "core/stremio.h"
 #include <SDL2/SDL.h>
 #include <string.h>
 #include <stdio.h>
@@ -38,10 +39,10 @@ static void *pull_run(void *x) { PullJob *j = x; int port = 0; char path[4096] =
   static char b[65536]; long long got = 0; double t0 = SDL_GetTicks() / 1000.0;
   while (j->gen == pullGen) { ssize_t r = recv(fd, b, sizeof b, 0); if (r <= 0) break; got += r;
     double want = got / (mbs * 1e6), el = SDL_GetTicks() / 1000.0 - t0; if (want > el) usleep((useconds_t)((want - el) * 1e6)); }
-  fprintf(stderr, "[video] pull: %.1f MB read through %s\n", got / 1e6, path); close(fd); free(j); return NULL; }
+  fprintf(stderr, "[video] pull: %.1f MB read through the local proxy\n", got / 1e6); close(fd); free(j); return NULL; }
 static void pull_start(const char *u) { pullGen++; if (!getenv("SB_VID_PULL") || strncmp(u, "http://127.0.0.1:", 17)) return;
   PullJob *j = calloc(1, sizeof *j); snprintf(j->url, sizeof j->url, "%s", u); j->gen = pullGen; pthread_t t; if (pthread_create(&t, NULL, pull_run, j)) free(j); else pthread_detach(t); }
-void video_load(const char *u) { if (R()) { av_load(u); return; } snprintf(url, sizeof url, "%s", u); pull_start(u); st = VID_LOADING; t0 = SDL_GetTicks() / 1000.0 + 1.2; pos = 0; live = 0; fails = strstr(u, "fail") != NULL; fprintf(stderr, "[video] load %s\n", u); }
+void video_load(const char *u) { if (R()) { av_load(u); return; } snprintf(url, sizeof url, "%s", u); pull_start(u); st = VID_LOADING; t0 = SDL_GetTicks() / 1000.0 + 1.2; pos = 0; live = 0; fails = strstr(u, "fail") != NULL; fprintf(stderr, "[video] load (%s)\n", sb_host_class(u)); }
 void video_load_timed(const char *base, double durSec) { char u[4200]; snprintf(u, sizeof u, "%s?t=0", base); video_load(u); if (durSec > 0) dur = durSec; }
 void video_unload(void) { if (R()) { av_unload(); return; } pullGen++; st = VID_IDLE; live = 0; url[0] = 0; }
 void video_play(void) { if (R()) { av_play(); return; } if (st == VID_PAUSED) { st = VID_PLAYING; t0 = SDL_GetTicks() / 1000.0 - pos; } }

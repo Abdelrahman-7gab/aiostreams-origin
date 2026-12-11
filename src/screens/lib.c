@@ -186,14 +186,14 @@ static void meta_once(const Item *it) {
 static void head_ahead(int idx) {
   for (int d = -2; d <= 2; d++) { const LibIt *o = at(idx + d); if (!o) continue; char bu[512];
     if (d) { const char *b = sb_bg_mid(&o->it, bu, sizeof bu); if (b && *b) img_prefetch(b, 1280, 720); }
-    if (sb_is_imdb(o->it.id)) { char lu[160]; snprintf(lu, sizeof lu, "https://images.metahub.space/logo/medium/%s/img", o->it.id); img_prefetch_pri(lu, 520, 140); } else if (o->it.logo[0]) img_prefetch_pri(o->it.logo, 520, 140);
+    if (o->it.logo[0]) img_prefetch_pri(o->it.logo, 520, 140);
     meta_once(&o->it); }
 }
 /* the text art of the posters around the focus, every way it can move next, asked for at once (at the size the
    head draws it), and again every half second while it rests (kept recently used, never evicted under it) */
 static void logos_ahead(int idx) {
   for (int d = -COLS - 1; d <= COLS + 1; d++) { const LibIt *o = at(idx + d); if (!o) continue;
-    if (sb_is_imdb(o->it.id)) { char lu[160]; snprintf(lu, sizeof lu, "https://images.metahub.space/logo/medium/%s/img", o->it.id); img_prefetch_pri(lu, 520, 140); } else if (o->it.logo[0]) img_prefetch_pri(o->it.logo, 520, 140); }
+    if (o->it.logo[0]) img_prefetch_pri(o->it.logo, 520, 140); }
 }
 static void head_want(void) {
   logos_ahead(L.zone == 1 ? L.idx : 0);
@@ -207,7 +207,7 @@ static void head_tick(void) {
   double now = app_now();
   { static double lgAt; if (now - lgAt > 0.5) { lgAt = now; logos_ahead(L.zone == 1 ? L.idx : 0); } }
   if (L.wantStage == 1 && now >= L.wantAt) { const LibIt *o = &L.all[L.wantIdx]; snprintf(L.shownId, sizeof L.shownId, "%s", o->it.id); L.wantStage = 2;
-    if (sb_is_imdb(o->it.id)) snprintf(L.hLogo, sizeof L.hLogo, "https://images.metahub.space/logo/medium/%s/img", o->it.id); else snprintf(L.hLogo, sizeof L.hLogo, "%s", o->it.logo);
+    snprintf(L.hLogo, sizeof L.hLogo, "%s", o->it.logo);
     if (L.hLogo[0]) img_prefetch_pri(L.hLogo, 520, 140); L.logoDeadline = now + 0.7; L.metaDeadline = now + 0.45;
     meta_once(&o->it);
     head_ahead(L.zone == 1 ? L.idx : 0);

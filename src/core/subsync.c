@@ -298,20 +298,6 @@ static void rank(SubSync *j) {
     if (j->q.fps > 0 && c->r.fps > 0) c->score += fabs(c->r.fps / j->q.fps - 1) < .002 ? .4f : -.1f; } /* timed for the picture's frame rate: first */
   qsort(j->c, j->nc, sizeof *j->c, cmp_cand);
 }
-/* OpenSubtitles asked with the file's hash: the entries it found by the hash */
-static void by_hash(SubSync *j) {
-  SubQuery *q = &j->q; char ex[600] = "", n[32]; addon_extra_add(ex, sizeof ex, "videoHash", q->hash);
-  if (q->size > 0) { snprintf(n, sizeof n, "%.0f", q->size); addon_extra_add(ex, sizeof ex, "videoSize", n); }
-  char url[2400]; addon_url(url, sizeof url, "https://opensubtitles-v3.strem.io", "subtitles", q->type, q->vid, ex);
-  size_t len = 0; unsigned char *b = fetch(j, url, 2u << 20, &len); if (!b) return;
-  cJSON *js = cJSON_ParseWithLength((const char *)b, len); free(b); const cJSON *arr = js_arr(js, "subtitles"), *e; int found = 0;
-  if (arr) cJSON_ArrayForEach(e, arr) { if (found >= 32) break; SubEntry se; memset(&se, 0, sizeof se); subs_entry_facts(&se, e); const char *u = js_str(e, "url", NULL);
-    if (!se.hm || !u || strlen(u) >= sizeof se.url) continue;
-    SyncRef r; memset(&r, 0, sizeof r); snprintf(r.url, sizeof r.url, "%s", u); subs_lang_canon(js_str(e, "lang", ""), r.lang, sizeof r.lang); snprintf(r.rel, sizeof r.rel, "%s", se.rel);
-    snprintf(r.from, sizeof r.from, "OpenSubtitles"); r.hm = 1; r.fps = se.fps; cand_add(j, &r); found++; }
-  fprintf(stderr, "[sync] OpenSubtitles by hash %s: %d subtitle(s) for this file\n", q->hash, found);
-  cJSON_Delete(js);
-}
 /* a subtitle the same as the one being synced (one file in two lists, or two uploads of one): its times are ours */
 static int same_times(SubSync *j, const Cue *c, int n) {
   int cnt = 0, hit = 0;
@@ -331,8 +317,6 @@ static void *ref_main(void *arg) {
   plat_thread_background(5);
   SubSync *j = arg; SyncResult r = { SYNC_NOREF, 0, 1, 0, 0 }; SubQuery *q = &j->q;
   if (j->total < 10) { r.st = SYNC_NOSUB; finish(j, r); return NULL; }
-  if (!q->hash[0] && q->hashable && !j->cancel) { double sz = q->size; char h[17]; if (subs_os_hash(q->url, &sz, h)) { snprintf(q->hash, sizeof q->hash, "%s", h); q->size = sz; } }
-  if (q->hash[0] && q->type[0] && q->vid[0] && !j->cancel) by_hash(j);
   rank(j);
   { int use = 0; for (int i = 0; i < j->nc; i++) use += j->c[i].score >= 0; fprintf(stderr, "[sync] %d candidate reference(s), %d usable (cinema recordings and split discs left out)\n", j->nc, use); }
   RefAns ans[REF_TRIES]; int na = 0, tried = 0, fails = 0, done = 0; double prints[REF_TRIES][3]; int np = 0;

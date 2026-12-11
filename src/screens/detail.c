@@ -344,9 +344,9 @@ static float names_h(void) { dc_check(); return DC.namesH; }
 static void ep_make(EpRec *r, int i) {
   const cJSON *v = D.eps[i];
   r->unrel = unreleased(v); r->w = ep_watched(v); rel_date(v, r->rel, sizeof r->rel);
-  r->epNum = (int)js_num(v, "episode", js_num(v, "number", i + 1)); int season = (int)js_num(v, "season", -1);
+  r->epNum = (int)js_num(v, "episode", js_num(v, "number", i + 1));
   r->src[0] = 0; const char *th = js_str(v, "thumbnail", NULL);
-  if (th && *th) snprintf(r->src, sizeof r->src, "%s", th); else if (sb_is_imdb(ID()) && season >= 0) snprintf(r->src, sizeof r->src, "https://episodes.metahub.space/%s/%d/%d/w780.jpg", ID(), season, r->epNum);
+  if (th && *th) snprintf(r->src, sizeof r->src, "%s", th);
   /* stills at the size they are drawn: TMDB serves 400 px */
   { char *src = r->src, *p = strstr(src, "image.tmdb.org/t/p/"); if (p) { p += 19; char *e = strchr(p, '/'); if (e) { char rest[512]; snprintf(rest, sizeof rest, "%s", e); snprintf(p, sizeof r->src - (p - src), "w400%s", rest); } } }
   r->tag[0] = 0; r->tagW = 0;
@@ -425,10 +425,19 @@ static void render0(void) {
   } else { int oe = D.p.openStreams; D.p.openStreams = 0; paint(); if (oe) detail_open_streams(D.p.it.videoId[0] ? D.p.it.videoId : ID()); } /* (Play is the way in, the best stream on or off; a channel's menu asks for its streams at once) */
 }
 /* the details as they come: held back while their translation is on its way (1.5 s at most) */
+/* Find versions when a title opens (preloadVersions, docs/FEATURES.md 4.2): Play's target asked as the page opens; the
+   answer is kept 3 min (core/stremio.c kept_get) and the version list or Play takes it from there */
+static void pre_part(StreamGroup *g, int gi, void *ud) { (void)gi; (void)ud; free(g->items); }
+static void pre_done(int total, void *ud) { (void)ud; fprintf(stderr, "[detail] versions found ahead: %d\n", total); }
+static void preload_versions(void) {
+  static char last[SB_VID + 16]; char vid[SB_VID], k[SB_VID + 16];
+  if (strcmp(store_get("preloadVersions", "false"), "true") || !play_target(vid, sizeof vid)) return;
+  snprintf(k, sizeof k, "%u|%s", D.gen, vid); if (!strcmp(k, last)) return; snprintf(last, sizeof last, "%s", k);
+  sb_streams_probe(D.p.it.type, vid, -1, pre_part, pre_done, NULL); }
 static void adopt(void) {
   if (D.meta) cJSON_Delete(D.meta); D.meta = D.pend; D.pend = NULL; D.locDone = 0;
   const TmdbLoc *L = tmdb_loc(D.p.it.type, ID(), 0); if (L) { tmdb_apply_meta(D.meta, L); D.locDone = 1; }
-  render();
+  render(); preload_versions();
 }
 static void on_meta(cJSON *m, void *ud) {
   if ((unsigned)(uintptr_t)ud != D.gen || SCR != SCR_DETAIL) return;

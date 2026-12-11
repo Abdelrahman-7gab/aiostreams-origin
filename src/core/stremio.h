@@ -5,9 +5,6 @@
 #define SB_STREMIO_H
 #include "cJSON.h"
 
-#define CINEMETA "https://v3-cinemeta.strem.io"
-#define STREMIO_API "https://api.strem.io"
-
 /* the longest title id and video id kept (#81: an addon's 64-character event id lost its last character in 64 bytes,
    and its streams were asked for under the cut id); a video id is the title's and ":season:episode" after it */
 #define SB_ID 128
@@ -34,7 +31,6 @@ const char *sb_auth_key(void);
 const char *sb_user_email(void);
 const char *sb_user_id(void);
 typedef void (*SbCb)(int ok, const char *err, void *ud);
-void sb_login(const char *email, const char *password, SbCb cb, void *ud);
 void sb_finish_login(const char *authKey, SbCb cb, void *ud);   /* QR sign-in: fetches the user */
 void sb_logout(void);
 int  sb_session_check(const cJSON *answer); /* an API answer saying the session no longer exists: signed out here (data kept); 1 when it said so */
@@ -72,7 +68,7 @@ void itemlist_clear(ItemList *l);  /* the items of a list kept elsewhere */
 /* ---- metadata ---- */
 void sb_meta(const char *type, const char *id, void (*cb)(cJSON *meta, void *ud), void *ud); /* meta belongs to the cache (do not free) */
 cJSON *sb_meta_cached(const char *type, const char *id);
-void sb_meta_tick(void); /* every frame: a title page whose addon is stuck gets Cinemeta's */
+void sb_meta_tick(void); /* every frame (AIOStreams fork: idle, no public rescue) */
 void sb_fill_item(Item *it, const cJSON *m, const char *type);
 const char *sb_poster_of(const Item *it, char *buf, size_t cap);
 const char *sb_bg_small(const Item *it, char *buf, size_t cap);
@@ -125,7 +121,7 @@ typedef void (*StreamPartCb)(StreamGroup *g, int groupIdx, void *ud);
 typedef void (*StreamDoneCb)(int total, void *ud);
 unsigned sb_streams(const char *type, const char *vid, StreamPartCb part, StreamDoneCb done, void *ud);
 int sb_magnet_url(const char *magnet, char *out, size_t cap);
-const char *sb_host_class(const char *url); /* an addon's address as the logs say it: cinemeta, strem.io, elfhosted, localhost, self-hosted (home network), hosted; never the address */ /* a magnet link as the engine's p2p:// address; 0 when it names no torrent */
+const char *sb_host_class(const char *url); /* an addon's address as the logs say it: elfhosted, localhost, self-hosted (home network), hosted; never the address */ /* a magnet link as the engine's p2p:// address; 0 when it names no torrent */
 /* the same, also told after each answer how many addons are still out of how many (the "waiting for N addons" line) */
 typedef void (*StreamAnsCb)(int pending, int count, void *ud);
 unsigned sb_streams_ex(const char *type, const char *vid, StreamPartCb part, StreamDoneCb done, StreamAnsCb ans, void *ud);

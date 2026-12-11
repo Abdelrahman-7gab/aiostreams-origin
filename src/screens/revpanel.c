@@ -181,7 +181,7 @@ static void layout(void) {
     snprintf(R.syn, sizeof R.syn, "%s", js_str(v, "overview", js_str(v, "description", "")));
     { Item it = R.it; if (m) sb_fill_item(&it, m, R.it.type); char b[512]; const char *bu = it.background[0] ? sb_bg_small(&it, b, sizeof b) : sb_poster_of(&it, b, sizeof b); snprintf(R.fb, sizeof R.fb, "%s", bu ? bu : "");
       int yy, mm, dd; const char *rel = js_str(v, "released", js_str(v, "firstAired", "")); R.unrel = 0; if (sscanf(rel, "%d-%d-%d", &yy, &mm, &dd) == 3) { time_t now = time(NULL); struct tm *tt = localtime(&now); R.unrel = yy * 10000 + mm * 100 + dd > (tt->tm_year + 1900) * 10000 + (tt->tm_mon + 1) * 100 + tt->tm_mday; } } /* (no still of its own: what the episode list shows instead) */
-    const char *th = js_str(v, "thumbnail", NULL); if (th && *th) snprintf(R.still, sizeof R.still, "%s", th); else if (sb_is_imdb(R.it.id)) snprintf(R.still, sizeof R.still, "https://episodes.metahub.space/%s/%d/%d/w780.jpg", R.it.id, R.season, R.episode); else R.still[0] = 0; }
+    const char *th = js_str(v, "thumbnail", NULL); if (th && *th) snprintf(R.still, sizeof R.still, "%s", th); else R.still[0] = 0; }
   else { snprintf(R.chip[0], sizeof R.chip[0], "%s", T(!strcmp(R.it.type, "series") ? "Series" : "Movie"));
     for (int i = 0; i < R.ns; i++) { snprintf(s, sizeof s, "%d", R.seasonList[i]); snprintf(R.chip[i + 1], sizeof R.chip[i + 1], "%s", T1("Season {n}", "n", s)); }
     snprintf(R.tag, sizeof R.tag, "%s", R.chip[R.sel]); text_upper(R.tag, sizeof R.tag);

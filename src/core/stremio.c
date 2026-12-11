@@ -72,20 +72,6 @@ int sb_session_check(const cJSON *j) { const cJSON *e = js_obj(j, "error"); if (
 int sb_session_gone_take(void) { int g = sessGone; sessGone = 0; return g; }
 const char *sb_user_email(void) { static char b[300]; snprintf(b, sizeof b, "%s%s%s", AIO.user_name, AIO.server_name[0] ? " \xc2\xb7 " : "", AIO.server_name); return b; } /* (who, on which server) */
 const char *sb_user_id(void) { return AIO.user_id; }
-typedef struct { SbCb cb; void *ud; } CbBox;
-static void on_login(int st, const unsigned char *b, size_t n, void *ud) {
-  CbBox *x = ud; cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *r = js_obj(j, "result");
-  const char *ak = js_str(r, "authKey", NULL);
-  if (ak) { store_set("authKey", ak); const cJSON *u = js_obj(r, "user"); if (u) store_set_node("user", cJSON_Duplicate(u, 1)); profiles_account_enter(sb_user_id()); store_flush(); x->cb(1, NULL, x->ud); }
-  else { const cJSON *e = js_obj(j, "error"); x->cb(0, js_str(e, "message", st ? "Sign-in failed" : "No connection"), x->ud); }
-  net_json_free(j); free(x);
-}
-void sb_login(const char *email, const char *password, SbCb cb, void *ud) {
-  cJSON *o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "email", email); cJSON_AddStringToObject(o, "password", password);
-  char *body = cJSON_PrintUnformatted(o); cJSON_Delete(o);
-  CbBox *x = malloc(sizeof *x); x->cb = cb; x->ud = ud;
-  net_post_json(STREMIO_API "/api/login", body, on_login, x); free(body);
-}
 void sb_finish_login(const char *ak, SbCb cb, void *ud) { /* signed in already (login.c filled AIO and saved it): this TV's person enters */
   (void)ak; profiles_account_enter(sb_user_id()); store_flush(); cb(1, NULL, ud);
 }
@@ -164,12 +150,7 @@ static int board_defs(CatalogDef *out, int max, int from) {
 }
 /* Home: every installed catalog, in the addons' order (it showed the first 8 and dropped the rest) */
 int sb_home_defs(CatalogDef *out, int max) {
-  int n = board_defs(out, max, 0);
-  if (!n) {
-    const char *defs[4][4] = { { "Popular · Movies", "movie", CINEMETA "/catalog/movie/top", "cin_m_top" }, { "Popular · Series", "series", CINEMETA "/catalog/series/top", "cin_s_top" },
-      { "Top Rated · Movies", "movie", CINEMETA "/catalog/movie/imdbRating", "cin_m_ir" }, { "Top Rated · Series", "series", CINEMETA "/catalog/series/imdbRating", "cin_s_ir" } };
-    for (int i = 0; i < 4 && n < max; i++) def_set(&out[n++], defs[i][0], defs[i][1], defs[i][2], NULL, 1, defs[i][3]);
-  }
+  int n = board_defs(out, max, 0); /* (AIOStreams fork: the server's libraries only, no public fallback rows) */
   n += traktrows_defs(out + n, max - n); /* Trakt's rows last, as the official Trakt addon's come (none when the account has that addon) */
   return n;
 }
@@ -199,7 +180,6 @@ int sb_disc_cats(const char *type, CatalogDef *out, char (*addon)[64], int max) 
         if (addon) copy_str(addon[n], 64, js_str(js_obj(ad, "manifest"), "name", "")); n++; }
       ci++; }
     ai++; }
-  if (!n && max > 0) { int sr = !strcmp(type, "series"); def_set(&out[0], "Popular", sr ? "series" : "movie", sr ? CINEMETA "/catalog/series/top" : CINEMETA "/catalog/movie/top", NULL, 1, sr ? "dcs" : "dcm"); if (addon) copy_str(addon[0], 64, "Cinemeta"); n = 1; }
   return n;
 }
 /* the catalog behind a Discover def (its key "dc<addon>_<catalog>") */
@@ -224,13 +204,7 @@ void sb_disc_with_genre(CatalogDef *d, const char *genre) {
 }
 /* Discover: Cinemeta's trending and top rated, its genres (the ones its manifest offers), then every installed catalog */
 int sb_disc_defs(CatalogDef *out, int max) {
-  const char *defs[3][4] = { { "Trending · Movies", "movie", CINEMETA "/catalog/movie/top", "d_m_top" }, { "Trending · Series", "series", CINEMETA "/catalog/series/top", "d_s_top" }, { "Top Rated · Movies", "movie", CINEMETA "/catalog/movie/imdbRating", "d_m_ir" } };
-  const char *genres[5] = { "Action", "Comedy", "Sci-Fi", "Drama", "Horror" };
-  int n = 0;
-  for (int i = 0; i < 3 && n < max; i++) def_set(&out[n++], defs[i][0], defs[i][1], defs[i][2], NULL, 1, defs[i][3]);
-  for (int i = 0; i < 5 && n < max; i++) { char ex[64] = "", key[16]; addon_extra_add(ex, sizeof ex, "genre", genres[i]); snprintf(key, sizeof key, "d_g_%d", i); def_set(&out[n++], genres[i], "movie", CINEMETA "/catalog/movie/top", ex, 1, key); }
-  if (n < max) n += board_defs(out + n, max - n, 0);
-  return n;
+  return board_defs(out, max, 0); /* (AIOStreams fork: the server's libraries only) */
 }
 /* Discover's filters: a type ("" films and series, "movie", "series") and a genre ("" any). With a genre: every
    installed catalog of that type that offers it and can be asked with it alone, asked with it (Cinemeta's when none) */
@@ -250,8 +224,6 @@ int sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genre
         def_set(&out[n], title, ct, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq); n++; }
       ci++; }
     ai++; }
-  if (!n) { const char *ty[2] = { "movie", "series" }; for (int i = 0; i < 2 && n < max; i++) { if (!type_ok(ty[i], type)) continue; char ex[200] = "", path[200], key[16]; addon_extra_add(ex, sizeof ex, "genre", genre); snprintf(path, sizeof path, CINEMETA "/catalog/%s/top", ty[i]); snprintf(key, sizeof key, "fc_%d", i);
-      def_set(&out[n++], i ? "Popular · Series" : "Popular · Movies", ty[i], path, ex, 1, key); } }
   return n;
 }
 /* the genres the installed catalogs of that type offer (each once, in the order met); a short list when none says */
@@ -424,37 +396,29 @@ int sb_search_defs(const char *q, CatalogDef *out, int max) {
       if (!ctype || !cid || !addon_cat_accepts(cat, SN, 1) || n >= max) continue;
       char path[SB_ADDON_REQ], te[96], ie[300], ex[300] = ""; addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
       addon_extra_add(ex, sizeof ex, "search", q); def_set(&out[n], js_str(cat, "name", ""), ctype, path, ex, 0, ""); def_q(&out[n], aq); n++; } }
-  /* no addon that searches (signed out: none installed; or every one switched off): Cinemeta's own, as Home and Discover
-     fall back to it (its suggestions came, and a search then asked nobody: a blank page) */
-  if (!n) { const char *ty[2] = { "movie", "series" }; for (int i = 0; i < 2 && n < max; i++) { char ex[300] = "", path[200], key[16]; addon_extra_add(ex, sizeof ex, "search", q); snprintf(path, sizeof path, CINEMETA "/catalog/%s/top", ty[i]); snprintf(key, sizeof key, "sc_%d", i);
-      def_set(&out[n++], i ? "Series" : "Movies", ty[i], path, ex, 1, key); } }
   return n;
 }
 
 /* ---- pictures ------------------------------------------------------------------------------ */
 const char *sb_poster_of(const Item *it, char *buf, size_t cap) { if (getenv("SB_POSTER_FAIL")) { snprintf(buf, cap, "https://invalid.invalid/poster/%s.jpg", it->id); return buf; } /* (development: every poster fails, to see the stand-ins) */
   if (it->poster[0]) { copy_str(buf, cap, it->poster);
-    if (find_in(buf, "images.metahub.space/poster/")) { replace_in(buf, cap, "/poster/small/", "/poster/medium/"); replace_in(buf, cap, "/poster/large/", "/poster/medium/"); /* small is WebP; medium is JPEG */ }
-    else if (find_in(buf, "image.tmdb.org/t/p/")) { const char *k[] = { "/t/p/w500/", "/t/p/w780/", "/t/p/w1280/", "/t/p/original/" }; for (int i = 0; i < 4; i++) replace_in(buf, cap, k[i], "/t/p/w342/"); }
+    if (find_in(buf, "image.tmdb.org/t/p/")) { const char *k[] = { "/t/p/w500/", "/t/p/w780/", "/t/p/w1280/", "/t/p/original/" }; for (int i = 0; i < 4; i++) replace_in(buf, cap, k[i], "/t/p/w342/"); }
     return buf; }
-  if (sb_is_imdb(it->id)) { snprintf(buf, cap, "https://images.metahub.space/poster/medium/%s/img", it->id); return buf; }
-  buf[0] = 0; return buf;
+  buf[0] = 0; return buf; /* (AIOStreams fork: the server's pictures only, no public image service by IMDb id) */
 }
 static const char *bg_of(const Item *it, char *buf, size_t cap) {
-  if (it->background[0]) copy_str(buf, cap, it->background); else if (sb_is_imdb(it->id)) snprintf(buf, cap, "https://images.metahub.space/background/medium/%s/img", it->id); else copy_str(buf, cap, it->poster);
+  if (it->background[0]) copy_str(buf, cap, it->background); else copy_str(buf, cap, it->poster);
   return buf;
 }
-/* a wide card's backdrop (430 wide, 460 focused): a source at least that wide, never smaller (TMDB's w300 and
-   metahub's small were stretched 1.5 times and showed their blocks); the decode scales it to the card */
-const char *sb_bg_small(const Item *it, char *buf, size_t cap) { bg_of(it, buf, cap); /* a card's backdrop: Metahub's small one (480x270, ~12 KB, against ~600 KB for the 1920x1080 medium: the reference app's choice for cards; the disk cache keeps fifty times more of them) */
-  if (find_in(buf, "images.metahub.space/background/")) { const char *k[] = { "/background/medium/", "/background/large/" }; for (int i = 0; i < 2; i++) replace_in(buf, cap, k[i], "/background/small/"); }
-  else if (find_in(buf, "image.tmdb.org/t/p/")) { const char *k[] = { "/t/p/w300/", "/t/p/w500/", "/t/p/w1280/", "/t/p/original/" }; for (int i = 0; i < 4; i++) replace_in(buf, cap, k[i], "/t/p/w780/"); }
+/* a wide card's backdrop (430 wide, 460 focused): a source at least that wide, never smaller (TMDB's w300 was
+   stretched 1.5 times and showed its blocks); the decode scales it to the card */
+const char *sb_bg_small(const Item *it, char *buf, size_t cap) { bg_of(it, buf, cap);
+  if (find_in(buf, "image.tmdb.org/t/p/")) { const char *k[] = { "/t/p/w300/", "/t/p/w500/", "/t/p/w1280/", "/t/p/original/" }; for (int i = 0; i < 4; i++) replace_in(buf, cap, k[i], "/t/p/w780/"); }
   return buf; }
 const char *sb_bg_mid(const Item *it, char *buf, size_t cap) { bg_of(it, buf, cap);
-  if (find_in(buf, "images.metahub.space/background/")) { const char *k[] = { "/background/small/", "/background/large/" }; for (int i = 0; i < 2; i++) replace_in(buf, cap, k[i], "/background/medium/"); }
-  else if (find_in(buf, "image.tmdb.org/t/p/")) replace_in(buf, cap, "/t/p/original/", "/t/p/w1280/");
+  if (find_in(buf, "image.tmdb.org/t/p/")) replace_in(buf, cap, "/t/p/original/", "/t/p/w1280/");
   return buf; }
-const char *sb_logo_of(const Item *it, char *buf, size_t cap) { if (it->logo[0]) copy_str(buf, cap, it->logo); else if (sb_is_imdb(it->id)) snprintf(buf, cap, "https://images.metahub.space/logo/medium/%s/img", it->id); else buf[0] = 0; return buf; }
+const char *sb_logo_of(const Item *it, char *buf, size_t cap) { if (it->logo[0]) copy_str(buf, cap, it->logo); else buf[0] = 0; return buf; }
 /* "2h 10min", "130 min", "1 h 5 m" (a year or a year span is not a count of minutes) */
 static int unit_at(const char *q, char u, const char *longs[]) {
   if (*q != u) return 0; q++; for (int i = 0; longs[i]; i++) { size_t n = strlen(longs[i]); if (!strncmp(q, longs[i], n)) { q += n; break; } }
@@ -497,8 +461,6 @@ typedef struct { char type[16], id[SB_ID], key[SB_ID + 32]; void (*cb)(cJSON *, 
   int refs, won, rescued, askedCine, hasCine, addonGot; unsigned cur; char *cineBody; size_t cineLen; Uint32 at; char who[24]; } MetaReq; /* (at, who: the addon asked now and since when, its kind only: the log line) */
 static MetaReq *metaWatch[16]; /* the ones whose addon request is out: sb_meta_tick looks at how long */
 static void watch_set(MetaReq *r, int on) { int f = -1; for (int i = 0; i < 16; i++) { if (metaWatch[i] == r) { if (!on) metaWatch[i] = NULL; return; } if (!metaWatch[i] && f < 0) f = i; } if (on && f >= 0) metaWatch[f] = r; }
-static int meta_imdb_ok(const char *id) { size_t n = strlen(id); if (n < 3 || n > 20 || id[0] != 't' || id[1] != 't') return 0; for (size_t i = 2; i < n; i++) if (id[i] < '0' || id[i] > '9') return 0; return 1; }
-static int meta_can_rescue(const MetaReq *r) { return !r->rescued && !r->won && !r->fresh && !r->askedCine && r->hasCine && (!strcmp(r->type, "movie") || !strcmp(r->type, "series")) && meta_imdb_ok(r->id); }
 static void lib_apply_played(const char *type, const char *id, const cJSON *m);
 static void meta_publish(MetaReq *r, cJSON *m, const unsigned char *b, size_t n) { /* b: an addon's answer as it came, kept on disk */
   r->won = 1; watch_set(r, 0);
@@ -513,27 +475,14 @@ static void meta_release(MetaReq *r) {
   if (!r->fresh) r->cb(NULL, r->ud);
   free(r->cineBody); free(r);
 }
-static void on_meta_cine(int st, const unsigned char *b, size_t n, void *ud) { /* the rescue's answer */
-  MetaReq *r = ud; (void)n; cJSON *j = st == 200 ? net_json(b) : NULL; cJSON *m = j ? cJSON_DetachItemFromObjectCaseSensitive(j, "meta") : NULL; net_json_free(j);
-  if (r->won || !cJSON_IsObject(m)) { cJSON_Delete(m); meta_release(r); return; }
-  fprintf(stderr, "[meta] %s %s: Cinemeta's page used\n", r->type, r->id); meta_publish(r, m, NULL, 0); /* (kept on disk only if the addon gives nothing: see meta_release) */
-  r->cineBody = malloc(n); if (r->cineBody) { memcpy(r->cineBody, b, n); r->cineLen = n; }
-  meta_release(r);
-}
-static void meta_rescue(MetaReq *r) {
-  if (!meta_can_rescue(r)) return;
-  r->rescued = 1; watch_set(r, 0);
-  char url[SB_ADDON_REQ]; addon_url(url, sizeof url, CINEMETA, "meta", r->type, r->id, NULL);
-  fprintf(stderr, "[meta] %s %s: the addon is slow: Cinemeta asked too\n", r->type, r->id); r->refs++; net_get_first(url, on_meta_cine, r);
-}
 static void meta_try(MetaReq *r);
 /* an addon's address as the logs may say it: what kind of host, never the address (it carries the person's setup and keys) */
 const char *sb_host_class(const char *u) {
-  if (!u || !*u) return "?"; if (!strncmp(u, CINEMETA, strlen(CINEMETA))) return "cinemeta"; const char *h = strstr(u, "://"); h = h ? h + 3 : u; size_t hl = strcspn(h, "/:?#");
+  if (!u || !*u) return "?"; const char *h = strstr(u, "://"); h = h ? h + 3 : u; size_t hl = strcspn(h, "/:?#");
   char host[128]; snprintf(host, sizeof host, "%.*s", (int)(hl < 127 ? hl : 127), h); for (char *c = host; *c; c++) *c = (char)tolower((unsigned char)*c);
   if (!strcmp(host, "localhost") || !strncmp(host, "127.", 4)) return "localhost";
   if (!strncmp(host, "192.168.", 8) || !strncmp(host, "10.", 3) || (!strncmp(host, "172.", 4) && atoi(host + 4) >= 16 && atoi(host + 4) <= 31) || strstr(host, ".local")) return "self-hosted (home network)";
-  if (strstr(host, "strem.io") || strstr(host, "stremio.com")) return "strem.io"; if (strstr(host, "elfhosted")) return "elfhosted";
+  if (strstr(host, "elfhosted")) return "elfhosted";
   return "hosted"; }
 static void on_meta(int st, const unsigned char *b, size_t n, void *ud) {
   MetaReq *r = ud; r->cur = 0; cJSON *j = st >= 200 && st < 300 ? net_json(b) : NULL; cJSON *m = j ? cJSON_DetachItemFromObjectCaseSensitive(j, "meta") : NULL; net_json_free(j);
@@ -544,19 +493,14 @@ static void on_meta(int st, const unsigned char *b, size_t n, void *ud) {
   meta_publish(r, m, b, n); meta_release(r);
 }
 static void meta_try(MetaReq *r) {
-  while (r->rescued && r->bi < r->nb && !strcmp(r->bases[r->bi], CINEMETA)) r->bi++; /* asked already, as the rescue */
   if (r->won || r->bi >= r->nb) { meta_release(r); return; }
-  int cine = !strcmp(r->bases[r->bi], CINEMETA); if (cine) r->askedCine = 1;
   snprintf(r->who, sizeof r->who, "%s", sb_host_class(r->bases[r->bi])); r->at = SDL_GetTicks();
   int bi = r->bi++; char url[SB_ADDON_REQ]; addon_url(url, sizeof url, r->bases[bi], "meta", r->type, r->id, NULL); addon_q_add(url, sizeof url, r->qs[bi]);
   r->cur = net_get(url, on_meta, r);
-  watch_set(r, !cine && meta_can_rescue(r));
 }
 /* every frame: an addon stuck on a title's page */
 void sb_meta_tick(void) {
-  for (int i = 0; i < 16; i++) { MetaReq *r = metaWatch[i]; if (!r) continue;
-    if (!r->cur || !meta_can_rescue(r)) { metaWatch[i] = NULL; continue; }
-    if (net_running_ms(r->cur) >= META_RESCUE_MS) meta_rescue(r); }
+  /* AIOStreams fork: no public rescue for a slow page (the server is the only source) */
 }
 static void on_meta_disk(int st, const unsigned char *b, size_t n, void *ud) {
   MetaReq *r = ud; (void)n; cJSON *c = st == 200 ? net_json(b) : NULL; AddonCache h; addon_cache_hints(c, &h);
@@ -572,10 +516,8 @@ static void on_meta_disk(int st, const unsigned char *b, size_t n, void *ud) {
 void sb_meta(const char *type, const char *id, void (*cb)(cJSON *, void *), void *ud) {
   cJSON *m = sb_meta_cached(type, id); if (m) { cb(m, ud); return; }
   MetaReq *r = calloc(1, sizeof *r); copy_str(r->type, sizeof r->type, type); copy_str(r->id, sizeof r->id, id); snprintf(r->key, sizeof r->key, "%s_%s", type, id); r->cb = cb; r->ud = ud; r->refs = 1;
-  cJSON *a = sb_addons(); const cJSON *ad; int cine = 0;
-  if (a) cJSON_ArrayForEach(ad, a) { if (r->nb >= META_BASES || !addon_serves(ad, "meta", type, id)) continue; addon_base(ad, r->bases[r->nb], SB_ADDON_BASE); addon_query(ad, r->qs[r->nb], SB_ADDON_Q); if (!strcmp(r->bases[r->nb], CINEMETA)) cine = 1; r->nb++; }
-  if (sb_is_imdb(id) && !cine && r->nb < META_BASES && (!strcmp(type, "movie") || !strcmp(type, "series"))) copy_str(r->bases[r->nb++], SB_ADDON_BASE, CINEMETA);
-  for (int i = 0; i < r->nb; i++) if (!strcmp(r->bases[i], CINEMETA)) r->hasCine = 1; /* (a rescue only asks Cinemeta sooner, never in addition) */
+  cJSON *a = sb_addons(); const cJSON *ad;
+  if (a) cJSON_ArrayForEach(ad, a) { if (r->nb >= META_BASES || !addon_serves(ad, "meta", type, id)) continue; addon_base(ad, r->bases[r->nb], SB_ADDON_BASE); addon_query(ad, r->qs[r->nb], SB_ADDON_Q); r->nb++; }
   /* a disk copy under 12 h old shows first (read and parsed on the file thread: a series' copy is a tree of hundreds of
      episodes), then the addons are asked anyway so the next visit is current */
   char ck[SB_ID + 48], cp[1200]; meta_ck(ck, sizeof ck, r->key);
@@ -669,8 +611,7 @@ int lib_cw_items(ItemList *out) {
   qsort(p, (size_t)n, sizeof *p, cmp_cw); if (n > 100) n = 100;
   out->items = calloc(n ? n : 1, sizeof(Item)); out->n = n;
   for (int i = 0; i < n; i++) { Item *o = &out->items[i];
-    if (!p[i].it) { const TwPlay *t = p[i].tw; memset(o, 0, sizeof *o); copy_str(o->id, sizeof o->id, t->id); copy_str(o->type, sizeof o->type, t->type); copy_str(o->name, sizeof o->name, t->title); /* (its pictures by its IMDb id, as Cinemeta's) */
-      snprintf(o->poster, sizeof o->poster, "https://images.metahub.space/poster/medium/%s/img", t->id); snprintf(o->background, sizeof o->background, "https://images.metahub.space/background/medium/%s/img", t->id); snprintf(o->logo, sizeof o->logo, "https://images.metahub.space/logo/medium/%s/img", t->id);
+    if (!p[i].it) { const TwPlay *t = p[i].tw; memset(o, 0, sizeof *o); copy_str(o->id, sizeof o->id, t->id); copy_str(o->type, sizeof o->type, t->type); copy_str(o->name, sizeof o->name, t->title); /* (no pictures: the AIOStreams fork asks no public image service) */
       copy_str(o->videoId, sizeof o->videoId, t->vid); o->progress = t->pct; o->cw = 1; continue; } /* (no length known: no "min left") */
     item_from_lib(o, p[i].it); o->cw = 1; o->newEp = p[i].newEp;
     if (p[i].tw) { copy_str(o->videoId, sizeof o->videoId, p[i].tw->vid); o->progress = p[i].tw->pct; o->left = 0; continue; } /* (Trakt's is the newer: where it was paused) */
@@ -1000,8 +941,11 @@ static cJSON *pull_entry(cJSON *lib, const AioItem *it, int episode) { /* the sh
   l = lib_new_item(&x); if (lib != lib_arr()) { cJSON_DetachItemViaPointer(lib_arr(), l); cJSON_AddItemToObject(lib, id, l); } /* (into the account's library, whoever is in use) */
   return l; }
 static void pull_done(void *ud) { PullJob *j = ud; int changed = 0;
-  if (j->rc == AIO_ERR_AUTH) session_gone();
-  else if (!j->rc) { cJSON *lib = root_lib(), *it; char *was = cJSON_PrintUnformatted(lib);
+  if (strcmp(j->s.user_id, AIO.user_id)) { j->rc = -1; fprintf(stderr, "[lib] sync for another profile: dropped\n"); } /* (signed out or switched while it ran) */
+  else if (j->rc == AIO_ERR_AUTH) session_gone();
+  if (!j->rc && strcmp(store_root_get("libUser", ""), j->s.user_id)) { /* another profile than the library's: replaced wholesale, never merged (no marks or places carried over) */
+    store_root_set_node("lib", cJSON_CreateObject()); store_remove("lib"); store_root_set("libUser", j->s.user_id); lib_invalidate(); }
+  if (!j->rc) { cJSON *lib = root_lib(), *it; char *was = cJSON_PrintUnformatted(lib);
     cJSON_ArrayForEach(it, lib) { set_bool(it, "removed", 1); set_bool(it, "temp", 1); cJSON *s = cJSON_GetObjectItemCaseSensitive(it, "state"); if (s) set_num(s, "timeOffset", 0); } /* (what the server no longer lists: out of both) */
     for (int i = 0; i < j->fav.count; i++) { cJSON *l = pull_entry(lib, &j->fav.items[i], 0); if (l) { set_bool(l, "removed", 0); set_bool(l, "temp", 0); } }
     long long top = 0; for (int i = 0; i < j->cw.count; i++) if (j->cw.items[i].watched_at > top) top = j->cw.items[i].watched_at; if (!top) top = 1700000000; /* (the server's order kept as times: the same list, the same times) */
@@ -1086,7 +1030,7 @@ typedef struct { unsigned tok; int pending, total, cancelled, count, keep; char 
 #define KEPT_N 6
 static struct { char vid[SB_VID]; int idx; Uint32 at; cJSON *arr; unsigned gen; } KEPT[KEPT_N];
 static void kept_put(const char *vid, int idx, const cJSON *arr) { int k = 0; for (int i = 1; i < KEPT_N; i++) if (KEPT[i].at < KEPT[k].at) k = i; cJSON_Delete(KEPT[k].arr); snprintf(KEPT[k].vid, sizeof KEPT[k].vid, "%s", vid); KEPT[k].idx = idx; KEPT[k].at = SDL_GetTicks() | 1; KEPT[k].arr = cJSON_Duplicate(arr, 1); KEPT[k].gen = addon_gen(); }
-static const cJSON *kept_get(const char *vid, int idx) { for (int i = 0; i < KEPT_N; i++) if (KEPT[i].arr && KEPT[i].idx == idx && KEPT[i].gen == addon_gen() && !strcmp(KEPT[i].vid, vid) && SDL_GetTicks() - KEPT[i].at < 600000) return KEPT[i].arr; return NULL; }
+static const cJSON *kept_get(const char *vid, int idx) { for (int i = 0; i < KEPT_N; i++) if (KEPT[i].arr && KEPT[i].idx == idx && KEPT[i].gen == addon_gen() && !strcmp(KEPT[i].vid, vid) && SDL_GetTicks() - KEPT[i].at < 180000) return KEPT[i].arr; /* (3 min: AIOStreams' PRELOADED_MS; its play addresses may not last longer) */ return NULL; }
 typedef struct { StreamReq *req; int idx; char name[96]; Uint32 at; } StreamPart; /* (at: when it was asked, for the answer's line in the log) */
 static unsigned streamTok;
 static void streams_answer(StreamPart *p, const cJSON *arr) {
@@ -1202,7 +1146,6 @@ static void on_sug(int st, const unsigned char *b, size_t n, void *ud) {
     const char *type = (!strcmp(qid, "tvSeries") || !strcmp(qid, "tvMiniSeries")) ? "series" : (!strcmp(qid, "movie") || !strcmp(qid, "tvMovie") || !strcmp(qid, "tvSpecial") || !strcmp(qid, "short") || !strcmp(qid, "video")) ? "movie" : NULL; if (!type) continue;
     Item *it = &l->items[l->n++]; memset(it, 0, sizeof *it); copy_str(it->id, sizeof it->id, id); copy_str(it->type, sizeof it->type, type); copy_str(it->name, sizeof it->name, js_str(x, "l", ""));
     const char *img = js_str(js_obj(x, "i"), "imageUrl", NULL); if (img) { copy_str(it->poster, sizeof it->poster, img); char *v = strstr(it->poster, "._V1_."); if (v) { char ext[8]; copy_str(ext, sizeof ext, v + 5); snprintf(v, sizeof it->poster - (v - it->poster), "._V1_QL75_UX300_%s", ext); } }
-    else snprintf(it->poster, sizeof it->poster, "https://images.metahub.space/poster/medium/%s/img", id);
     double y = js_num(x, "y", 0); if (y) snprintf(it->metaLine, sizeof it->metaLine, "%d", (int)y);
     if (nn < 6) { int dup = 0; for (int i = 0; i < nn; i++) if (!strcasecmp(names[i], it->name)) dup = 1; if (!dup) copy_str(names[nn++], 128, it->name); } }
   if (!d) l->total = -1; /* no answer */

@@ -723,9 +723,13 @@ static void fy_tick(Board *b, float dt) {
   int want = fy_car(b) && (spotLike(b) || (b->ptrHold && FY.up.to > 0.5f)); tween_to(&FY.up, want ? 1 : 0, 0.3f, EASE_CSS_EASE); tween_to(&FY.pk, fy_pill_on() && FY.n ? 1 : 0, 0.26f, EASE_CSS_EASE); }
 static void feat_fill(Board *b) {
   if (b->kind != 1 || b->nfeat || b->featLoad) return; if (fy_fill(b)) return; FY.on = 0; b->featLoad = 1; b->featGotM = b->featGotS = 0;
-  time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); char u[200];
-  snprintf(u, sizeof u, CINEMETA "/catalog/movie/year/genre=%d.json", tm.tm_year + 1900); sb_catalog_url(u, "movie", 20, on_feat, (void *)0);
-  sb_catalog_url(CINEMETA "/catalog/series/top.json", "series", 20, on_feat, (void *)1);
+  /* AIOStreams fork: the server's first film library and first series library (no public catalogs) */
+  static CatalogDef d[32]; int n = sb_home_defs(d, 32), m = -1, s = -1;
+  for (int i = 0; i < n; i++) { if (m < 0 && !strcmp(d[i].type, "movie")) m = i; if (s < 0 && !strcmp(d[i].type, "series")) s = i; }
+  if (m < 0 && s < 0) { b->featLoad = 0; return; } /* (no libraries yet: asked again once the addon list is in) */
+  b->featGotM = m < 0; b->featGotS = s < 0; /* (a kind the server has no library of counts as in, empty) */
+  if (m >= 0) sb_catalog_url(d[m].url, "movie", 20, on_feat, (void *)0);
+  if (s >= 0) sb_catalog_url(d[s].url, "series", 20, on_feat, (void *)1);
 }
 #define FEAT_SECS 5.0 /* the spotlight moves on by itself after this long (its current dot fills up meanwhile) */
 static void feat_arm(Board *b) { if (b->kind == 1) { b->featArmAt = app_now(); b->featAt = b->featArmAt + FEAT_SECS; } }

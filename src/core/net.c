@@ -2,6 +2,7 @@
 #include "core/net.h"
 #include "core/aio_net.h"
 #include "core/aioaddon.h"
+#include "core/stremio.h"
 #include "core/update.h"
 #include "cJSON.h"
 #include <stdio.h>
@@ -369,7 +370,7 @@ void net_pump(void) {
     curBody = r->body; curJson = r->json; r->json = NULL;
     { static int slowLog = -1; if (slowLog < 0) slowLog = getenv("SB_SLOWLOG") != NULL; Uint32 tc0 = slowLog ? SDL_GetTicks() : 0;
       if (r->cb) { if (r->cancelled) r->cb(-1, NULL, 0, r->ud); else r->cb(r->status, r->body ? r->body : (const unsigned char *)"", r->len, r->ud); }
-      if (slowLog && SDL_GetTicks() - tc0 > 6) fprintf(stderr, "[netcb] %u ms for %.120s (%zu bytes)\n", SDL_GetTicks() - tc0, r->url, r->len); } /* development: which answers cost a frame */
+      if (slowLog && SDL_GetTicks() - tc0 > 6) fprintf(stderr, "[netcb] %u ms for a %s address (%zu bytes)\n", SDL_GetTicks() - tc0, sb_host_class(r->url), r->len); } /* development: which answers cost a frame */
     if (curJson) net_json_free(curJson); curJson = NULL; curBody = NULL; /* the callback did not want the tree */
     pthread_mutex_lock(&mu); npending--; pthread_mutex_unlock(&mu);
     free(r->url); free(r->hdr); free(r->post); free(r->ctype); free(r->method); free(r->body); free(r);

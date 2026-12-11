@@ -142,12 +142,12 @@ void av_load(const char *u) {
   drop(); rx_stop(); if (!u || !*u) return;
   if (!av_native(u) && ffbin("ffmpeg") && rx_server() > 0) {
     snprintf(rxSrc, sizeof rxSrc, "%s", u); rxOn = 1; rxDur = 0; rxVc[0] = 0; rx_begin(0, 1); st = VID_LOADING;
-    fprintf(stderr, "[video] mac: playing %s (through ffmpeg)\n", u); return; }
+    fprintf(stderr, "[video] mac: playing (through ffmpeg)\n"); (void)u; return; }
   NSString *s = [NSString stringWithUTF8String:u]; NSURL *url = s ? [NSURL URLWithString:s] : nil;
   if (!url && s) url = [NSURL URLWithString:[s stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]]];
   if (!url) { st = VID_ERROR; snprintf(err, sizeof err, "bad address"); return; }
   start_item(url);
-  st = VID_LOADING; fprintf(stderr, "[video] mac: playing %s\n", u);
+  st = VID_LOADING; fprintf(stderr, "[video] mac: playing\n");
 }
 void av_unload(void) { drop(); rx_stop(); }
 float sbMacRate = 1; /* (the speed asked: each new stream starts at it) */
