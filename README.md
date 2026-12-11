@@ -12,8 +12,15 @@ Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin or LG. Work 
 LG TV (webOS TV 7, 2022 model).
 
 ## Download
-Get the latest `.ipk` from the [releases page](https://github.com/Abdelrahman-7gab/native-aiostreams-webos/releases/latest),
-then install it as below.
+Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/native-aiostreams-webos/releases/latest),
+then install it as below. Each release has two files; pick one:
+
+| File | What it is |
+|---|---|
+| `io.github.abdelrahman7gab.nativeaio_<version>_arm.ipk` | **AIOStreams**: the plain app |
+| `io.github.abdelrahman7gab.nativeaio_<version>-iptv_arm.ipk` | **AIOStreams IPTV**: the same app plus your IPTV provider ([below](#aiostreams--iptv-a-second-build)) |
+
+Both have the same app id, so installing one replaces the other; your AIOStreams sign-in is kept.
 
 ## What's different from stremio-origin
 - Sign-in is AIOStreams: your server address, then Quick Connect or user name and password (PIN), then who's watching.
@@ -25,14 +32,18 @@ then install it as below.
 - No Stremio services: title info, posters, trailers and subtitles come from your server (subtitles also from the file).
 - Stremio-only parts are hidden: Trakt, local profiles, the addon page, torrents, support and update cards.
 - The sign-in keyboard's Shift key gives the address symbols (`: / ? =` ...). You can leave out `https://`.
+  ◀ ▶ keys move the cursor to fix a typo, and a keyboard key hands typing to the TV's own keyboard.
+- The search keyboard has an Arabic layout (the عربي / ABC key), whatever the TV's keyboard languages are.
 
 ## AIOStreams + IPTV (a second build)
 Each release also has an `..._<version>-iptv_arm.ipk`. It is the same app with IPTV added: live TV, films and series
 from your IPTV provider (Xtream Codes, or an M3U playlist URL). It has the same app id, so it replaces the plain app
 (the TV shows it as "AIOStreams IPTV"). Each build updates only to its own kind of package.
 
-- **Setup on the TV:** Settings → IPTV. Pick the source, type the server, user name and password (or the playlist
-  address), then **Save and test**. The page shows how many channels, films and series it found.
+- **Setup on the TV:** install the `-iptv` file, sign in to AIOStreams as usual, then Settings → IPTV. Pick the source,
+  type the server, user name and password (or the playlist address), then **Save and test**. The page shows how many
+  channels, films and series it found. The details are kept per TV: set them up on each TV once.
+- **Updating:** installing a newer `-iptv` file keeps both your AIOStreams sign-in and your IPTV details.
 - **What you get:**
   - Home: a "Live now" band with the provider's channels, plus rows named "IPTV · Movies" and "IPTV · Series".
   - All channels: one tab per category.
@@ -42,6 +53,14 @@ from your IPTV provider (Xtream Codes, or an M3U playlist URL). It has the same 
 - **Why it works where IPTV addons fail:** the TV fetches the lists and streams itself, from your home connection.
   Providers that block cloud servers' IP addresses still work. The details stay on the TV, and nothing goes anywhere
   except your provider.
+- **If nothing plays, or posters are blank:** most providers send their video over plain http (port 80). Some home
+  connections catch all plain http; WE / TE Data in Egypt does this when a line has used its monthly quota, sending
+  every http request to a notice page. The lists still load (the provider's own port is not caught), but no channel or
+  film plays. Check your quota (`*414#` or the My WE app) and restart the router; opening `http://example.com` in a
+  browser on the same Wi-Fi shows whether plain http works. A VPN on the router also gets around it.
+- **Not yet:** the EPG link is saved but not used for a guide; no catch-up or timeshift.
+- **Diagnosis:** launching the app with `{"iptvProbe":1}` (for example `ares-launch -d <tv> io.github.abdelrahman7gab.nativeaio -p '{"iptvProbe":1}'`)
+  logs where a few channel, film and poster links lead, hop by hop, with kinds only (no addresses or logins).
 - Design, limits and the mock provider: [docs/IPTV.md](docs/IPTV.md).
 
 ## Install on your TV
