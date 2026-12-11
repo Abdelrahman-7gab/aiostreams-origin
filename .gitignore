@@ -1,0 +1,5 @@
+build/
+toolchain/
+*.ipk
+.DS_Store
+keys.env
