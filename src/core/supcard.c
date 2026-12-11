@@ -1,4 +1,5 @@
-/* The support card's timing (see supcard.h) */
+/* The support card's timing (see supcard.h). AIOStreams fork: kept for tests/supcard only; the card itself never
+   shows (screens/supportcard.c supportcard_tick returns before it would) */
 #include "core/supcard.h"
 #include <stdio.h>
 #include <stdlib.h>

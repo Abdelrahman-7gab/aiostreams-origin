@@ -327,12 +327,16 @@ size_t logseal_unb64(const char *s, unsigned char *out, size_t cap) {
   for (; *s && n < cap; s++) { const char *k = *s == '=' ? NULL : strchr(A, *s); if (!k) continue; v = v << 6 | (uint32_t)(k - A); bits += 6; if (bits >= 8) { bits -= 8; out[n++] = (unsigned char)(v >> bits); } }
   return n;
 }
+/* stremio-origin's developer key (inherited in core/applog.c): this fork never seals to it, so Share logs and crash
+   reports stay dormant (nothing leaves the TV) until this fork has a key pair of its own */
+static const char ORIGIN_PUB[] = "BLIuZNSRmaaEoIiRID5ATg12qGR3pd7hV+F+IgIr4a/7cyTEro30rPMVdNx2R1aXWTCNuCDfC7AV2GKg8tpvG9w=";
 char *logseal_seal(const char *code, const unsigned char devPub[65], const char *text, size_t len) {
+  { unsigned char op[65]; if (logseal_unb64(ORIGIN_PUB, op, sizeof op) == 65 && !memcmp(op, devPub, 65)) return NULL; }
   const struct uECC_Curve_t *cv = uECC_secp256r1(); uECC_set_rng(ecc_rng);
   if (devPub[0] != 4 || !uECC_valid_public_key(devPub + 1, cv)) return NULL;
   uint8_t eph[65], priv[32], shared[32]; eph[0] = 4;
   if (!uECC_make_key(eph + 1, priv, cv) || !uECC_shared_secret(devPub + 1, priv, shared, cv)) return NULL;
-  char pre[64]; int pl = snprintf(pre, sizeof pre, "stremioorigin-logs-v1|%s|", code);
+  char pre[64]; int pl = snprintf(pre, sizeof pre, "aiostreams-webos-logs-v1|%s|", code);
   size_t kl = (size_t)pl + 65 + 32; uint8_t *km = malloc(kl), key[32];
   memcpy(km, pre, (size_t)pl); memcpy(km + pl, eph, 65); memcpy(km + pl + 65, shared, 32); sbc_sha256(km, kl, key); free(km);
   memset(priv, 0, sizeof priv); memset(shared, 0, sizeof shared);

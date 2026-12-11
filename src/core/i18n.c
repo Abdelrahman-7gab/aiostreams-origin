@@ -63,8 +63,9 @@ int i18n_init(const char *assetDir, const char *want) {
   else { const char *tv = i18n_tv_lang(); snprintf(lang, sizeof lang, "%s", known(tv) ? tv : "en"); }
   first_run_defaults();
   if (dict) { cJSON_Delete(dict); dict = NULL; }
-  /* <lang>.json, then every <lang>.<part>.json beside it (each feature ships its own strings) */
-  if (strcmp(lang, "en")) {
+  /* <lang>.json, then every <lang>.<part>.json beside it (each feature ships its own strings). English too: its keys
+     are the source's own words, and en.<part>.json may override a few (the AIOStreams fork's wording, en.brand.json) */
+  {
     char dir[1100], p[1400]; snprintf(dir, sizeof dir, "%s/i18n", assetDir);
     snprintf(p, sizeof p, "%s/%s.json", dir, lang); char *t = read_all(p); if (t) { dict = cJSON_Parse(t); free(t); }
     if (!dict) dict = cJSON_CreateObject();

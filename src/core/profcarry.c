@@ -42,10 +42,12 @@ static const char *old_prefix(void) { static char s[10]; static const unsigned c
 static pthread_mutex_t kmu = PTHREAD_MUTEX_INITIALIZER; /* the codec's keys: the worker and the main thread */
 static int keys_for_account(void) { const char *a = sb_user_id(); pthread_mutex_lock(&kmu); int ok = sbx_account(a); pthread_mutex_unlock(&kmu); return ok; }
 int profcarry_on(void) {
+  return 0; /* AIOStreams fork: inert. Profiles never travel through any account (no Stremio account, nothing written to AIOStreams) */
   if (!sbx_on()) return 0; /* (no secret in this build: the account entries are never read or written) */
   const char *e = getenv("SB_PROFSYNC"); int on = e ? strcmp(e, "0") != 0 : strcmp(store_root_get("profSync", "on"), "off") != 0; /* (SB_PROFSYNC=0: development runs on a real account) */
   return on && keys_for_account(); }
 int profcarry_ours(const char *id) {
+  if (!profcarry_on()) return 0; /* (inert: no entry is ours) */
   if (!id) return 0; if (!strncmp(id, old_prefix(), 7)) return 1;
   if (!sbx_on() || strlen(id) != 24 || !keys_for_account()) return 0;
   pthread_mutex_lock(&kmu); int r = sbx_is_ours(id); pthread_mutex_unlock(&kmu); return r; }

@@ -27,8 +27,9 @@
 #define SB_APP_ID "io.github.abdelrahman7gab.nativeaio"
 #endif
 
-#define UPD_GH "https://api.github.com/repos/stremio-origin/webos/releases?per_page=8"
-#define UPD_MAN "https://stremio-origin.github.io/webos/api/apps/" SB_APP_ID "/manifest.json"
+/* this fork's own GitHub releases (same format as stremio-origin's: <appid>_<x.y.z>_arm.ipk assets with a sha256 digest);
+   no manifest fallback (stremio-origin's Homebrew listing is not ours): SB_UPD_MAN can still name one for development */
+#define UPD_GH "https://api.github.com/repos/Abdelrahman-7gab/native-aiostreams-webos/releases?per_page=8"
 typedef struct { char ver[24], url[512], sha[72]; char notes[5][256]; int nnotes; } Rel;
 static struct {
   char cur[24], appinfo[1200]; int read; Rel avail; int has, state; char msg[240]; unsigned serial;
@@ -156,7 +157,7 @@ static void on_releases(int st, const unsigned char *body, size_t len, void *ud)
     }
   }
   cJSON_Delete(list);
-  if (has) done(&best, manual); else { const char *mf = getenv("SB_UPD_MAN"); net_get_timeout(mf ? mf : UPD_MAN, 15000, on_manifest, ud); } /* (SB_UPD_MAN: development, another manifest) */
+  if (has) done(&best, manual); else { const char *mf = getenv("SB_UPD_MAN"); if (mf) net_get_timeout(mf, 15000, on_manifest, ud); else done(NULL, manual); } /* (SB_UPD_MAN: development, another manifest) */
 }
 void update_check(int manual) {
   read_current();

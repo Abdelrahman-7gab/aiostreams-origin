@@ -74,6 +74,7 @@ static void selftest(void) {
   else if (app_now() > 40) { fprintf(stderr, "[supcard-selftest] FAILED: the card did not show and close\n"); exit(3); } }
 void supportcard_tick(void) {
   selftest();
+  return; /* AIOStreams fork: the card is never shown (its links and words are stremio-origin's) */
   if (C.open || C.shown) return;
   int due = supc_due(supc_store()) || (C.forceAt > 0 && app_now() >= C.forceAt);
   if (!due || !app_splash_done || SCR != SCR_HOME || app_overlay || welcome_is_open() || player_open() || app_idle() < 1.5f) return; /* (Home, still a moment, nothing else up) */
