@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIOStreams for webOS - UI mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+  Design tokens. Every value maps 1:1 to something the C renderer draws:
+  solid / linear-gradient rects, rounded rects, images, text (Inter 400/600),
+  an outline ring, a drop shadow, opacity and scale. No blur, no filters.
+  Colours come from @aiostreams/ui theme.css (dark mode) and tailwind-preset.ts.
+*/
+:root {
+  --bg: #070707;            /* --background (dark) */
+  --paper: #0b0b0b;         /* gray-950, --paper (dark) */
+  --surface: #101010;       /* gray-900, card placeholder */
+  --raised: #1c1c1c;        /* gray-800 */
+  --line: rgba(255,255,255,.10);   /* --border (dark) */
+  --subtle: rgba(255,255,255,.06); /* --subtle (dark) */
+  --subtle-hi: rgba(255,255,255,.10);
+  --fg: #d1d1d1;            /* gray-200, --foreground (dark) */
+  --fg-strong: #ffffff;
+  --muted: rgba(255,255,255,.4);    /* --muted (dark) */
+  --muted-hi: rgba(255,255,255,.6); /* --muted-highlight (dark) */
+  --brand-500: #6152df;
+  --brand-400: #9f92ff;     /* --ring on html.dark */
+  --brand-300: #c7c2ff;     /* --brand */
+  --green-500: #258c60;
+  --green-200: #7bd0a7;
+  --amber-300: #fcd34d;
+  --red-400: #d14747;
+
+  /* TV type scale (px at 1920x1080) */
+  --t-display: 600 64px/72px 'Inter', sans-serif;
+  --t-h1: 600 48px/56px 'Inter', sans-serif;
+  --t-h2: 600 36px/44px 'Inter', sans-serif;
+  --t-title: 600 30px/38px 'Inter', sans-serif;
+  --t-body: 400 26px/38px 'Inter', sans-serif;
+  --t-label: 600 24px/32px 'Inter', sans-serif;
+  --t-caption: 400 22px/30px 'Inter', sans-serif;
+
+  --safe-x: 96px;  /* 5% of 1920 */
+  --safe-y: 54px;  /* 5% of 1080 */
+  --r-card: 12px;  /* rounded-lg at TV scale */
+  --r-row: 18px;   /* rounded-xl at TV scale */
+  --ring: 0 0 0 4px var(--bg), 0 0 0 9px var(--brand-400), 0 16px 40px rgba(0,0,0,.6);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #000; color: var(--fg); font-family: 'Inter', sans-serif; }
+body { padding: 40px 24px 80px; }
+.page { max-width: 1680px; margin: 0 auto; }
+.page > header { margin-bottom: 40px; }
+.page > header h1 { font: 600 28px/36px 'Inter', sans-serif; color: #fff; }
+.page > header p { font: 400 16px/26px 'Inter', sans-serif; color: var(--muted-hi); max-width: 900px; margin-top: 8px; }
+
+figure { margin-bottom: 56px; }
+.frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px #222; }
+.screen { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; transform: scale(var(--s, .5)); background: var(--bg); overflow: hidden; font: var(--t-body); color: var(--fg); }
+figcaption { font: 400 15px/24px 'Inter', sans-serif; color: var(--muted-hi); margin-top: 12px; }
+figcaption b { color: #fff; font-weight: 600; }
+
+/* ---------- shared atoms ---------- */
+.safe { position: absolute; inset: var(--safe-y) var(--safe-x); }
+.img { background-size: cover; background-position: center; background-color: var(--surface); }
+.muted { color: var(--muted); }
+.strong { color: var(--fg-strong); }
+.ico { width: 1em; height: 1em; fill: currentColor; flex: none; }
+.dot { color: rgba(255,255,255,.35); }
+
+.btn { display: inline-flex; align-items: center; gap: 14px; height: 72px; padding: 0 36px; border-radius: 999px; font: var(--t-label); white-space: nowrap; }
+.btn .ico { font-size: 32px; }
+.btn-white { background: #fff; color: #000; }                                         /* intent="white" */
+.btn-outline { color: #fff; border: 2px solid rgba(255,255,255,.3); }                 /* intent="white-outline" / gray-outline */
+.btn-subtle { color: #fff; background: rgba(255,255,255,.15); }                      /* intent="white-subtle" */
+.btn-icon { width: 72px; padding: 0; justify-content: center; }
+.focus { box-shadow: var(--ring); transform: scale(1.06); }
+.btn.focus { transform: scale(1.06); }
+
+.pill { display: inline-flex; align-items: center; height: 56px; padding: 0 28px; border-radius: 999px; font: var(--t-label); color: var(--muted-hi); }
+.pill.on { background: rgba(255,255,255,.15); color: #fff; }
+
+.chip { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; border: 2px solid rgba(255,255,255,.6); color: #fff; font: 600 20px/1 'Inter', sans-serif; letter-spacing: .02em; }
+
+/* ---------- top nav ---------- */
+.nav { position: absolute; top: var(--safe-y); left: var(--safe-x); right: var(--safe-x); height: 72px; display: flex; align-items: center; gap: 24px; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 16px; font: var(--t-title); color: #fff; margin-right: 32px; }
+.mark { width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, var(--brand-400), var(--brand-500)); }
+.tabs { display: flex; gap: 4px; padding: 8px; border-radius: 999px; background: rgba(11,11,11,.8); border: 2px solid var(--line); }
+.tabs .pill .ico { font-size: 28px; margin-right: 12px; }
+.avatar { margin-left: auto; width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #8a572e, #d18547); display: flex; align-items: center; justify-content: center; font: var(--t-title); color: #fff; }
+.clock { font: var(--t-label); color: var(--muted-hi); margin-left: auto; margin-right: 24px; }
+.clock + .avatar { margin-left: 0; }
+
+/* ---------- hero shading (hero.tsx Shade: side + bottom fades to --background) ---------- */
+.shade-side { position: absolute; inset: 0; background: linear-gradient(to right, var(--bg) 0%, rgba(7,7,7,.7) 35%, rgba(7,7,7,0) 65%); }
+.shade-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 66%; background: linear-gradient(to top, var(--bg) 0%, rgba(7,7,7,.6) 50%, rgba(7,7,7,0) 100%); }
+.shade-top { position: absolute; left: 0; right: 0; top: 0; height: 240px; background: linear-gradient(to bottom, rgba(7,7,7,.75), rgba(7,7,7,0)); }
+
+.meta { display: flex; align-items: center; gap: 16px; font: var(--t-label); font-weight: 400; color: var(--fg); }
+.meta .score { color: var(--amber-300); font-weight: 600; }
+.rating { border: 2px solid rgba(255,255,255,.4); border-radius: 6px; padding: 0 8px; font: 600 20px/30px 'Inter', sans-serif; color: var(--fg); }
+
+/* ---------- cards ---------- */
+.row-title { font: var(--t-h2); font-size: 32px; line-height: 40px; color: #fff; margin-bottom: 24px; }
+.row { display: flex; gap: 32px; }
+.card { flex: none; position: relative; }
+.card .art { position: relative; border-radius: var(--r-card); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.card.poster .art { width: 232px; height: 348px; }
+.card.land .art { width: 400px; height: 225px; }
+.card .t { font: var(--t-label); font-weight: 600; color: var(--fg); margin-top: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .s { font: var(--t-caption); color: var(--muted); white-space: nowrap; }
+.card.focus { transform: none; box-shadow: none; }
+.card.focus .art { box-shadow: var(--ring); transform: scale(1.08); }
+.card.focus .t { color: #fff; transform: translateY(14px); }
+.card.focus .s { transform: translateY(14px); }
+.card:not(.focus) { opacity: .85; }
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: rgba(0,0,0,.6); }
+.progress i { display: block; height: 100%; background: var(--brand-500); }
+.badge-count { position: absolute; top: 12px; right: 12px; height: 36px; min-width: 36px; padding: 0 12px; border-radius: 999px; background: var(--brand-500); color: #fff; font: 600 20px/36px 'Inter', sans-serif; text-align: center; }
+.watched { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: var(--brand-500); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.art-title { position: absolute; left: 20px; right: 20px; bottom: 24px; font: 600 26px/30px 'Inter', sans-serif; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <!-- Simple single-path glyphs; the C build ships these as an icon atlas. -->
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm4.5 3.5-2.8 6.2-6.2 2.8 2.8-6.2z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 3.5 12.6A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 8.5 6.6z"/></symbol>
+  <symbol id="i-heart-o" viewBox="0 0 24 24"><path d="M12 21 3.5 12.6A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 8.5 6.6zm0-2.8 7-7a3.2 3.2 0 0 0-5.6-3.4L12 9.2l-1.4-1.4A3.2 3.2 0 0 0 5 11.2z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m10 2h4l.6 2.8 1.9 1.1 2.7-.9 2 3.5-2.1 1.9v2.2l2.1 1.9-2 3.5-2.7-.9-1.9 1.1L14 22h-4l-.6-2.8-1.9-1.1-2.7.9-2-3.5 2.1-1.9v-2.2L2.8 9.5l2-3.5 2.7.9 1.9-1.1zm2 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
+  <symbol id="i-back10" viewBox="0 0 24 24"><path d="M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></symbol>
+  <symbol id="i-fwd10" viewBox="0 0 24 24"><path d="M12 4V1l5 4-5 4V6a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zm-7.6 8.8L12 14.6l7.6-3.8L22 12l-10 5-10-5zm0 5L12 19.6l7.6-3.8L22 17l-10 5-10-5z"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><path d="M3 5h18v14H3zm2 2v10h14V7zm2 3h4v1.5H8.5v1h2.5V14H7zm6 0h4v1.5h-2.5v1h2.5V14h-4z"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1a5 5 0 0 1 0 8l-1.4-1.4a3 3 0 0 0 0-5.2zm2.8-2.8a9 9 0 0 1 0 13.6l-1.4-1.4a7 7 0 0 0 0-10.8z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-.6-10A6 6 0 0 1 18 9.5a4.8 4.8 0 0 1-.5 9.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m9.5 16.2-4.2-4.2-1.4 1.4 5.6 5.6 11-11-1.4-1.4z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4v16l11-8zm12 0h3v16h-3z"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M4 5v14l8-7zm8 0v14l8-7z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><path d="M3 4h18v7H3zm0 9h18v7H3zm3-6.5v2h2v-2zm0 9v2h2v-2z"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2 5h20v13H2zm2 2v9h16V7zm4 13h8v2H8z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 2h10v20H7zm2 2v14h6V4zm2 15h2v1.5h-2z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 8v7h2v-7zm0-4v2h2V6z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M11 3h2v12l4.5-4.5 1.4 1.4L12 18.8l-6.9-6.9 1.4-1.4L11 15z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6z"/></symbol>
+</svg>
+
+<div class="page">
+<header>
+  <h1>AIOStreams for LG webOS - native client, UI mockup</h1>
+  <p>Each frame is a 1920x1080 TV screen scaled to fit. Purple ring + 1.06-1.08 scale marks the focused element (what the remote's OK button acts on). Safe area: 96px / 54px (5%). Artwork is placeholder (picsum.photos / gradients); titles are invented.</p>
+</header>
+
+<!-- ======================================================= 1. SIGN-IN -->
+<figure>
+<div class="frame"><div class="screen" style="background: linear-gradient(160deg, #15123a 0%, #070707 55%);">
+  <style>
+    .si-left { position: absolute; left: var(--safe-x); top: 200px; width: 760px; }
+    .si-left h2 { font: var(--t-display); color: #fff; letter-spacing: -.02em; margin: 40px 0 24px; }
+    .si-left p { font: var(--t-body); color: var(--muted-hi); }
+    .steps { margin-top: 56px; display: grid; gap: 28px; }
+    .step { display: flex; gap: 24px; align-items: center; font: var(--t-body); color: var(--fg); }
+    .step b { flex: none; width: 52px; height: 52px; border-radius: 50%; background: rgba(97,82,223,.25); color: var(--brand-300); font: var(--t-label); display: flex; align-items: center; justify-content: center; }
+    .auth { position: absolute; right: var(--safe-x); top: 150px; width: 860px; padding: 64px; border-radius: 32px; background: var(--paper); border: 2px solid var(--line); box-shadow: 0 32px 80px -24px rgba(0,0,0,.8); text-align: center; }
+    .auth h3 { font: var(--t-h1); color: #fff; letter-spacing: -.02em; }
+    .auth .lead { font: var(--t-body); color: var(--muted); margin-top: 16px; }
+    .code { display: flex; justify-content: center; gap: 20px; margin: 48px 0 36px; }
+    .code span { width: 108px; height: 140px; border-radius: 18px; background: var(--subtle); border: 2px solid var(--line); font: 600 88px/136px 'Inter', sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+    .code .gap { width: 24px; background: none; border: 0; }
+    .wait { display: inline-flex; align-items: center; gap: 16px; font: var(--t-label); font-weight: 400; color: var(--muted-hi); }
+    .spin { width: 28px; height: 28px; border-radius: 50%; border: 4px solid rgba(255,255,255,.15); border-top-color: var(--brand-400); }
+    .server { margin: 44px 0; display: flex; align-items: center; gap: 20px; padding: 20px 28px; border-radius: 18px; background: var(--subtle); text-align: left; }
+    .server .ico { font-size: 36px; color: var(--muted-hi); }
+    .server div { flex: 1; }
+    .server small { display: block; font: var(--t-caption); color: var(--muted); }
+    .server strong { font: var(--t-label); color: #fff; }
+    .server .ok { font: var(--t-caption); color: var(--green-200); display: flex; align-items: center; gap: 8px; flex: none; }
+    .auth .actions { display: flex; justify-content: center; gap: 24px; }
+  </style>
+  <div class="nav"><div class="brand"><div class="mark"></div>AIOStreams</div></div>
+  <div class="si-left">
+    <h2>Sign in on your TV without typing a password</h2>
+    <p>Quick Connect links this TV to your account from a device you are already signed in on.</p>
+    <div class="steps">
+      <div class="step"><b>1</b>Open AIOStreams on your phone or computer</div>
+      <div class="step"><b>2</b>Go to Settings, then Quick Connect</div>
+      <div class="step"><b>3</b>Enter the code shown here and approve</div>
+    </div>
+  </div>
+  <div class="auth">
+    <h3>Quick Connect</h3>
+    <p class="lead">Enter this code under Quick Connect in an app already signed in to this server.</p>
+    <div class="code"><span>4</span><span>8</span><span>2</span><span class="gap"></span><span>9</span><span>1</span><span>3</span></div>
+    <div class="wait"><div class="spin"></div>Waiting for approval... code expires in 9:41</div>
+    <div class="server">
+      <svg class="ico"><use href="#i-server"/></svg>
+      <div><small>Server</small><strong>https://aio.home.example:3000</strong></div>
+      <span class="ok"><svg class="ico" style="font-size:24px;color:var(--green-200)"><use href="#i-check"/></svg>Reachable</span>
+    </div>
+    <div class="actions">
+      <span class="btn btn-subtle focus">Sign in with password</span>
+      <span class="btn btn-outline">Change server</span>
+    </div>
+  </div>
+</div></div>
+<figcaption><b>1. Sign-in (Quick Connect).</b> The 6-digit code is the hero: 88px digits in their own boxes, split 3+3 so it can be read aloud. Focus starts on "Sign in with password" (the code needs no input); the screen flips to Home by itself once approved. Card shape and copy follow the web app's <code>quick-connect</code> auth card.</figcaption>
+</figure>
+
+<!-- ======================================================= 2. HOME -->
+<figure>
+<div class="frame"><div class="screen">
+  <style>
+    .hero { position: absolute; left: 0; right: 0; top: 0; height: 700px; }
+    .hero .bd { position: absolute; top: 0; right: 0; width: 1500px; height: 100%; }
+    .hero .bd::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, var(--bg), rgba(7,7,7,0) 260px); } /* BackdropFrame left fade */
+    .hero-content { position: absolute; left: var(--safe-x); top: 210px; width: 880px; }
+    .hero-content .kicker { font: var(--t-label); color: var(--brand-300); letter-spacing: .08em; text-transform: uppercase; font-size: 20px; }
+    .hero-content h2 { font: 600 80px/88px 'Inter', sans-serif; color: #fff; letter-spacing: -.02em; margin: 12px 0 20px; }
+    .hero-content p { font: var(--t-body); color: #cacaca; margin-top: 20px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .home-rows { position: absolute; left: var(--safe-x); top: 640px; right: 0; }
+    .home-rows .row { margin-bottom: 56px; }
+    .hint { position: absolute; right: var(--safe-x); top: 560px; font: var(--t-caption); color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  </style>
+  <div class="hero">
+    <div class="bd img" style="background-image:url(https://picsum.photos/seed/aio-meridian/1600/900)"></div>
+    <div class="shade-side"></div><div class="shade-bottom"></div><div class="shade-top"></div>
+  </div>
+  <div class="nav">
+    <div class="brand"><div class="mark"></div>AIOStreams</div>
+    <div class="tabs">
+      <span class="pill on"><svg class="ico"><use href="#i-home"/></svg>Home</span>
+      <span class="pill"><svg class="ico"><use href="#i-search"/></svg>Search</span>
+      <span class="pill"><svg class="ico"><use href="#i-compass"/></svg>Discover</span>
+      <span class="pill"><svg class="ico"><use href="#i-heart"/></svg>Favourites</span>
+      <span class="pill"><svg class="ico"><use href="#i-gear"/></svg>Settings</span>
+    </div>
+    <span class="clock">20:41</span>
+    <div class="avatar">M</div>
+  </div>
+  <div class="hero-content">
+    <div class="kicker">Continue watching</div>
+    <h2>Hollow Meridian</h2>
+    <div class="meta"><span>2025</span><span class="dot">&bull;</span><span class="rating">TV-14</span><span class="dot">&bull;</span><span>Series</span><span class="dot">&bull;</span><span>3 Seasons</span><span class="dot">&bull;</span><span class="score">&#9733; 8.4</span></div>
+    <p>A cartographer on a remote research station finds that the coastline on her maps redraws itself every night - and that each new line points to someone who has gone missing.</p>
+  </div>
+  <div class="home-rows">
+    <div class="row-title">Continue Watching</div>
+    <div class="row">
+      <div class="card land focus"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-meridian/800/450)"><div class="progress"><i style="width:36%"></i></div></div><div class="t">Hollow Meridian</div><div class="s">S1 E3 &middot; 34 min left</div></div>
+      <div class="card land"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-copper/800/450)"><div class="progress"><i style="width:72%"></i></div></div><div class="t">The Copper Orchard</div><div class="s">28 min left</div></div>
+      <div class="card land"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-lowtide/800/450)"><div class="progress"><i style="width:12%"></i></div></div><div class="t">Low Tide Signal</div><div class="s">S2 E7 &middot; 49 min left</div></div>
+      <div class="card land"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-paper/800/450)"><div class="progress"><i style="width:55%"></i></div></div><div class="t">Paper Satellites</div><div class="s">1 h 2 min left</div></div>
+      <div class="card land"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-glass/800/450)"><div class="progress"><i style="width:88%"></i></div></div><div class="t">Glasswing</div><div class="s">S4 E1 &middot; 6 min left</div></div>
+    </div>
+    <div class="row-title">Trending Movies</div>
+    <div class="row">
+      <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p1/464/696)"></div></div>
+      <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p2/464/696)"><span class="watched"><svg class="ico"><use href="#i-check"/></svg></span></div></div>
+      <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p3/464/696)"></div></div>
+      <div class="card poster"><div class="art" style="background:linear-gradient(160deg,#312887,#0b0b0b)"><div class="art-title">Northbound Static</div></div></div>
+      <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p5/464/696)"></div></div>
+      <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p6/464/696)"><span class="badge-count">4</span></div></div>
+      <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p7/464/696)"></div></div>
+    </div>
+  </div>
+</div></div>
+<figcaption><b>2. Home.</b> Top pill-tab nav (web <code>pill-tabs</code> / <code>top-tabs</code>), hero shows the focused card's title over its backdrop with the web hero's side + bottom fades. Continue Watching uses 16:9 cards with the 8px brand progress bar; catalog rows use 2:3 posters (rounded-lg, gray-900 placeholder, white/5 hairline). A poster with no art falls back to a gradient + title. Focused card: 1.08 scale + brand-400 ring with a 4px background gap; other cards dim to 85%.</figcaption>
+</figure>
+
+<!-- ======================================================= 3. TITLE PAGE -->
+<figure>
+<div class="frame"><div class="screen">
+  <style>
+    .tp-bd { position: absolute; inset: 0 0 0 300px; }
+    .tp-shade { position: absolute; inset: 0; background: linear-gradient(to right, var(--bg) 0%, rgba(7,7,7,.92) 25%, rgba(7,7,7,.35) 60%, rgba(7,7,7,.1) 100%); }
+    .tp-head { position: absolute; left: var(--safe-x); top: 150px; width: 1000px; }
+    .logo { font: 600 88px/92px 'Inter', sans-serif; color: #fff; letter-spacing: -.03em; text-transform: uppercase; }
+    .logo small { display: block; font: 600 28px/36px 'Inter', sans-serif; letter-spacing: .5em; color: var(--brand-300); margin-top: 8px; }
+    .tp-head .meta { margin-top: 28px; }
+    .tp-head p { font: var(--t-body); color: #cacaca; margin-top: 24px; max-width: 900px; }
+    .genres { display: flex; gap: 12px; margin-top: 24px; }
+    .genres span { font: var(--t-caption); color: var(--fg); padding: 4px 16px; border-radius: 999px; border: 2px solid var(--line); }
+    .tp-actions { display: flex; gap: 24px; margin-top: 36px; align-items: center; }
+    .tp-actions .resume { height: 88px; padding: 0 44px; font-size: 28px; }
+    .tp-actions .resume .ico { font-size: 36px; }
+    .resume-meta { font: var(--t-caption); color: var(--muted-hi); margin-top: 16px; display: flex; align-items: center; gap: 16px; }
+    .resume-meta .bar { width: 220px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); }
+    .resume-meta .bar i { display: block; width: 36%; height: 100%; border-radius: 3px; background: var(--brand-500); }
+    .seasons { position: absolute; left: var(--safe-x); top: 668px; display: flex; gap: 8px; }
+    .episodes { position: absolute; left: var(--safe-x); top: 752px; right: 0; display: flex; gap: 32px; }
+    .ep { flex: none; width: 400px; }
+    .ep .art { position: relative; height: 225px; border-radius: var(--r-card); overflow: hidden; }
+    .ep .n { font: var(--t-label); color: #fff; margin-top: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ep .s { font: var(--t-caption); color: var(--muted); }
+    .ep.cur .art { box-shadow: 0 0 0 3px rgba(159,146,255,.5); }
+    .now { position: absolute; top: 12px; left: 12px; background: #fff; color: #000; font: 600 18px/30px 'Inter', sans-serif; padding: 0 12px; border-radius: 999px; }
+  </style>
+  <div class="tp-bd img" style="background-image:url(https://picsum.photos/seed/aio-meridian/1620/1080)"></div>
+  <div class="tp-shade"></div><div class="shade-bottom" style="height:50%"></div>
+  <div class="nav">
+    <div class="brand"><div class="mark"></div>AIOStreams</div>
+    <span class="clock">20:41</span><div class="avatar">M</div>
+  </div>
+  <div class="tp-head">
+    <div class="logo">Hollow Meridian<small>An original series</small></div>
+    <div class="meta"><span>2025</span><span class="dot">&bull;</span><span class="rating">TV-14</span><span class="dot">&bull;</span><span>3 Seasons</span><span class="dot">&bull;</span><span>~52 min</span><span class="dot">&bull;</span><span class="score">&#9733; 8.4</span><span class="chip" style="height:32px;font-size:18px">4K</span></div>
+    <p>Mystery &middot; Drama &middot; Sci-Fi. A cartographer finds that the coastline on her maps redraws itself every night.</p>
+    <div class="tp-actions">
+      <span class="btn btn-white resume focus"><svg class="ico"><use href="#i-play"/></svg>Resume S1 E3</span>
+      <span class="btn btn-outline"><svg class="ico"><use href="#i-layers"/></svg>Versions</span>
+      <span class="btn btn-outline btn-icon"><svg class="ico"><use href="#i-heart-o"/></svg></span>
+    </div>
+    <div class="resume-meta"><span class="bar"><i></i></span>34 min left &middot; The Lantern Room</div>
+  </div>
+  <div class="seasons">
+    <span class="pill on">Season 1</span><span class="pill">Season 2</span><span class="pill">Season 3</span><span class="pill">Extras</span>
+  </div>
+  <div class="episodes">
+    <div class="ep"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-e1/800/450)"><span class="watched"><svg class="ico"><use href="#i-check"/></svg></span></div><div class="n">1. Dead Reckoning</div><div class="s">54 min &middot; 12 Mar 2025</div></div>
+    <div class="ep"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-e2/800/450)"><span class="watched"><svg class="ico"><use href="#i-check"/></svg></span></div><div class="n">2. The Second Shoreline</div><div class="s">49 min &middot; 19 Mar 2025</div></div>
+    <div class="ep cur"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-e3/800/450)"><span class="now">Up next</span><div class="progress"><i style="width:36%"></i></div></div><div class="n">3. The Lantern Room</div><div class="s">52 min &middot; 26 Mar 2025</div></div>
+    <div class="ep"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-e4/800/450)"></div><div class="n">4. Isobars</div><div class="s">51 min &middot; 2 Apr 2025</div></div>
+    <div class="ep"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-e5/800/450)"></div><div class="n">5. What the Tide Keeps</div><div class="s">58 min &middot; 9 Apr 2025</div></div>
+  </div>
+</div></div>
+<figcaption><b>3. Title page (series).</b> Text "logo" stands in for a clearlogo image (real build draws the addon's logo PNG, falls back to this text). Primary action is a white pill (web <code>intent="white"</code>, rounded-full), secondaries are white/30 outline pills - same pair as the web hero. Season tabs are pills; the current episode carries a softer ring so it's findable without stealing focus. Down from Resume moves to the season tabs, then the episode row.</figcaption>
+</figure>
+
+<!-- ======================================================= 4. VERSIONS -->
+<figure>
+<div class="frame"><div class="screen">
+  <style>
+    .vs-bd { position: absolute; inset: 0; opacity: .25; }
+    .vs-dim { position: absolute; inset: 0; background: linear-gradient(to right, rgba(7,7,7,.95) 0%, rgba(7,7,7,.85) 100%); }
+    .vs-side { position: absolute; left: var(--safe-x); top: 170px; width: 420px; }
+    .vs-side .thumb { width: 420px; height: 236px; border-radius: var(--r-card); }
+    .vs-side h2 { font: var(--t-h1); color: #fff; margin-top: 28px; letter-spacing: -.02em; }
+    .vs-side .sub { font: var(--t-body); color: var(--muted-hi); margin-top: 8px; }
+    .vs-side .count { font: var(--t-caption); color: var(--muted); margin-top: 28px; }
+    .vs-main { position: absolute; left: 620px; right: var(--safe-x); top: 150px; }
+    .filters { display: flex; gap: 8px; margin-bottom: 28px; }
+    .filters .pill span { margin-left: 10px; opacity: .6; font-weight: 400; }
+    .vlist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .v { display: flex; align-items: center; gap: 28px; padding: 24px 32px; border-radius: var(--r-row); background: rgba(255,255,255,.03); border: 2px solid rgba(255,255,255,.05); }
+    .v.focus { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 4px var(--brand-400), 0 16px 40px rgba(0,0,0,.6); transform: scale(1.02); border-color: transparent; }
+    .v .go { flex: none; width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 30px; }
+    .v.focus .go { background: #fff; color: #000; }
+    .v .body { flex: 1; min-width: 0; }
+    .v .top { display: flex; align-items: center; gap: 12px; }
+    .v .res { font: var(--t-title); color: #fff; margin-right: 8px; }
+    .v .file { font: var(--t-caption); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 10px; }
+    .v .facts { display: flex; gap: 28px; font: var(--t-caption); color: var(--fg); margin-top: 6px; }
+    .v .side { flex: none; text-align: right; }
+    .v .size { font: var(--t-title); color: #fff; font-variant-numeric: tabular-nums; }
+    .v .src { font: var(--t-caption); color: var(--muted-hi); display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+    .cached { color: var(--green-200); font-size: 26px; }
+    .notcached { color: var(--muted); font-size: 26px; }
+    .chip.dv { border-color: transparent; background: #312887; color: var(--brand-300); }
+    .chip.hdr { border-color: transparent; background: #494118; color: var(--amber-300); }
+    .chip.k4 { border-color: transparent; background: #fff; color: #000; }
+    .best { height: 32px; padding: 0 14px; border-radius: 999px; background: #fff; color: #000; font: 600 18px/32px 'Inter', sans-serif; }
+  </style>
+  <div class="vs-bd img" style="background-image:url(https://picsum.photos/seed/aio-meridian/1920/1080)"></div>
+  <div class="vs-dim"></div>
+  <div class="vs-side">
+    <div class="thumb img" style="background-image:url(https://picsum.photos/seed/aio-e3/840/472)"></div>
+    <h2>Versions</h2>
+    <div class="sub">Hollow Meridian<br>S1 E3 &middot; The Lantern Room</div>
+    <div class="count">27 versions from 3 addons &middot; sorted by your rules</div>
+  </div>
+  <div class="vs-main">
+    <div class="filters">
+      <span class="pill on">All<span>27</span></span><span class="pill">4K<span>9</span></span><span class="pill">1080p<span>12</span></span><span class="pill">720p<span>6</span></span><span class="pill"><svg class="ico" style="font-size:24px;margin-right:8px;color:var(--green-200)"><use href="#i-bolt"/></svg>Cached<span>18</span></span>
+    </div>
+    <div class="vlist">
+      <div class="v focus">
+        <div class="go"><svg class="ico"><use href="#i-play"/></svg></div>
+        <div class="body">
+          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip dv">DV</span><span class="chip hdr">HDR10+</span><span class="chip">Atmos</span><span class="chip">HEVC</span><span class="best">Best match</span></div>
+          <div class="file">Hollow.Meridian.S01E03.The.Lantern.Room.2160p.WEB-DL.DV.HDR10P.DDP5.1.Atmos.H265-NIMBUS.mkv</div>
+        </div>
+        <div class="side"><div class="size">18.4 GB</div><div class="src"><svg class="ico cached"><use href="#i-bolt"/></svg>Lumen &middot; RD</div></div>
+      </div>
+      <div class="v">
+        <div class="go"><svg class="ico"><use href="#i-play"/></svg></div>
+        <div class="body">
+          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip hdr">HDR</span><span class="chip">DD+ 5.1</span><span class="chip">HEVC</span></div>
+          <div class="file">Hollow.Meridian.S01E03.2160p.WEB.HDR.DDP5.1.x265-QUILL.mkv</div>
+        </div>
+        <div class="side"><div class="size">11.9 GB</div><div class="src"><svg class="ico cached"><use href="#i-bolt"/></svg>Harbor &middot; TB</div></div>
+      </div>
+      <div class="v">
+        <div class="go"><svg class="ico"><use href="#i-play"/></svg></div>
+        <div class="body">
+          <div class="top"><span class="res">1080p</span><span class="chip">WEB-DL</span><span class="chip">DD+ 5.1</span><span class="chip">H.264</span></div>
+          <div class="file">Hollow.Meridian.S01E03.1080p.WEB-DL.DDP5.1.H.264-FERN.mkv</div>
+        </div>
+        <div class="side"><div class="size">4.2 GB</div><div class="src"><svg class="ico cached"><use href="#i-bolt"/></svg>Lumen &middot; RD</div></div>
+      </div>
+      <div class="v">
+        <div class="go"><svg class="ico"><use href="#i-down"/></svg></div>
+        <div class="body">
+          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip dv">DV</span><span class="chip">REMUX</span><span class="chip">TrueHD</span></div>
+          <div class="file">Hollow.Meridian.S01.2160p.BluRay.REMUX.DV.TrueHD.7.1-ORCHID (season pack)</div>
+        </div>
+        <div class="side"><div class="size">64.7 GB</div><div class="src"><svg class="ico notcached"><use href="#i-cloud"/></svg>Kestrel &middot; 212 seeds</div></div>
+      </div>
+      <div class="v">
+        <div class="go"><svg class="ico"><use href="#i-play"/></svg></div>
+        <div class="body">
+          <div class="top"><span class="res">720p</span><span class="chip">WEB</span><span class="chip">AAC 2.0</span></div>
+          <div class="file">Hollow.Meridian.S01E03.720p.WEB.h264-SPARROW.mkv</div>
+        </div>
+        <div class="side"><div class="size">1.1 GB</div><div class="src"><svg class="ico cached"><use href="#i-bolt"/></svg>Harbor &middot; TB</div></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+<figcaption><b>4. Versions (streams).</b> Rows copy the web version list: rounded-xl, white/3 fill, white/5 border, play-in-circle at the start; focused row gets an inset brand-400 ring and white/8 fill. Quality chips are the web <code>BadgeChip</code> (rounded-md, white/60 border) with solid tints for 4K / DV / HDR. Green bolt = cached on the debrid service (plays instantly); grey cloud = uncached (download icon in place of play). Quick filter pills on top match <code>quick-filters</code>. Addon names are invented.</figcaption>
+</figure>
+
+<!-- ======================================================= 5. PLAYER -->
+<figure>
+<div class="frame"><div class="screen">
+  <style>
+    .pl-video { position: absolute; inset: 0; }
+    .pl-top { position: absolute; left: 0; right: 0; top: 0; height: 300px; background: linear-gradient(to bottom, rgba(0,0,0,.8), rgba(0,0,0,0)); }
+    .pl-bot { position: absolute; left: 0; right: 0; bottom: 0; height: 480px; background: linear-gradient(to top, rgba(0,0,0,.9), rgba(0,0,0,0)); }
+    .pl-title { position: absolute; left: var(--safe-x); top: var(--safe-y); }
+    .pl-title h2 { font: var(--t-h1); color: #fff; letter-spacing: -.02em; }
+    .pl-title div { font: var(--t-body); color: var(--fg); margin-top: 4px; }
+    .pl-info { position: absolute; right: var(--safe-x); top: var(--safe-y); display: flex; gap: 12px; align-items: center; }
+    .pl-info .clock { margin: 0 12px 0 0; }
+    .skip { position: absolute; right: var(--safe-x); bottom: 300px; }
+    .seek { position: absolute; left: var(--safe-x); right: var(--safe-x); bottom: 196px; }
+    .track { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.2); }
+    .track .buf { position: absolute; left: 0; top: 0; bottom: 0; width: 52%; border-radius: 5px; background: rgba(255,255,255,.3); }
+    .track .intro { position: absolute; left: 2%; top: 0; bottom: 0; width: 3.5%; background: rgba(252,211,77,.6); }
+    .track .played { position: absolute; left: 0; top: 0; bottom: 0; width: 36%; border-radius: 5px; background: var(--brand-400); }
+    .track .thumb { position: absolute; left: 36%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+    .track .chap { position: absolute; top: 0; bottom: 0; width: 3px; background: rgba(0,0,0,.7); }
+    .times { display: flex; justify-content: space-between; margin-top: 20px; font: var(--t-label); color: #fff; font-variant-numeric: tabular-nums; }
+    .times span:last-child { color: var(--muted-hi); font-weight: 400; }
+    .ctrls { position: absolute; left: var(--safe-x); right: var(--safe-x); bottom: var(--safe-y); height: 96px; display: flex; align-items: center; justify-content: center; gap: 32px; }
+    .cb { width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 40px; position: relative; }
+    .cb.big { width: 96px; height: 96px; background: rgba(255,255,255,.15); font-size: 48px; }
+    .cb.big.focus { background: #fff; color: #000; }
+    .cb sub { position: absolute; font: 600 14px/1 'Inter', sans-serif; bottom: 22px; }
+    .ctrls .left, .ctrls .right { position: absolute; top: 8px; display: flex; gap: 16px; }
+    .ctrls .left { left: 0; } .ctrls .right { right: 0; }
+    .ctrls .right .cb { background: none; }
+  </style>
+  <div class="pl-video img" style="background-image:url(https://picsum.photos/seed/aio-e3/1920/1080)"></div>
+  <div class="pl-top"></div><div class="pl-bot"></div>
+  <div class="pl-title"><h2>Hollow Meridian</h2><div>S1 E3 &middot; The Lantern Room</div></div>
+  <div class="pl-info"><span class="clock">20:43 &middot; ends 21:17</span><span class="chip k4" style="border-color:transparent;background:#fff;color:#000">4K</span><span class="chip" style="border-color:transparent;background:#312887;color:var(--brand-300)">DV</span><span class="chip">Atmos</span></div>
+  <span class="btn btn-white skip focus"><svg class="ico"><use href="#i-skip"/></svg>Skip intro</span>
+  <div class="seek">
+    <div class="track"><div class="buf"></div><div class="intro"></div><div class="played"></div><div class="chap" style="left:22%"></div><div class="chap" style="left:61%"></div><div class="chap" style="left:88%"></div><div class="thumb"></div></div>
+    <div class="times"><span>18:42</span><span>-33:28 &middot; 52:10</span></div>
+  </div>
+  <div class="ctrls">
+    <div class="left"><span class="btn btn-subtle" style="height:72px"><svg class="ico"><use href="#i-layers"/></svg>Versions</span></div>
+    <span class="cb"><svg class="ico"><use href="#i-back10"/></svg><sub>10</sub></span>
+    <span class="cb big"><svg class="ico"><use href="#i-pause"/></svg></span>
+    <span class="cb"><svg class="ico"><use href="#i-fwd10"/></svg><sub>30</sub></span>
+    <div class="right">
+      <span class="cb"><svg class="ico"><use href="#i-cc"/></svg></span>
+      <span class="cb"><svg class="ico"><use href="#i-audio"/></svg></span>
+      <span class="cb"><svg class="ico"><use href="#i-next"/></svg></span>
+    </div>
+  </div>
+</div></div>
+<figcaption><b>5. Player overlay.</b> Two linear scrims (top 80% black, bottom 90%) instead of the web app's glass; seek bar copies <code>seek-bar.tsx</code>: white/20 track, white/30 buffered, brand-400 played, amber-300/60 intro segment, black chapter ticks, white thumb. "Skip intro" is the white pill and takes focus automatically while the intro segment plays (OK skips, Down reaches the controls). Overlay hides after 4 s idle (opacity fade).</figcaption>
+</figure>
+
+<!-- ======================================================= 6. NEXT EPISODE -->
+<figure>
+<div class="frame"><div class="screen" style="background:#000">
+  <style>
+    .credits-pic { position: absolute; left: 0; top: 0; width: 540px; height: 1080px; opacity: .35; }
+    .credits { position: absolute; left: 600px; top: 120px; width: 500px; text-align: center; font: 400 22px/40px 'Inter', sans-serif; color: rgba(255,255,255,.55); letter-spacing: .08em; text-transform: uppercase; }
+    .credits b { display: block; font-weight: 600; color: rgba(255,255,255,.75); margin-top: 32px; }
+    .ne-scrim { position: absolute; inset: 0; background: linear-gradient(to left, rgba(0,0,0,.85) 0%, rgba(0,0,0,0) 55%); }
+    .ne { position: absolute; right: var(--safe-x); bottom: 120px; width: 680px; border-radius: 24px; overflow: hidden; background: var(--paper); border: 2px solid var(--line); box-shadow: 0 40px 80px -20px rgba(0,0,0,.9); }
+    .ne .shot { height: 382px; position: relative; }
+    .ne .shot .progress { height: 8px; }
+    .ne .pad { padding: 32px 36px 36px; }
+    .ne .up { font: 600 20px/28px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .ne h3 { font: var(--t-h2); color: #fff; margin-top: 8px; }
+    .ne .sub { font: var(--t-caption); color: var(--fg); margin-top: 6px; }
+    .ne .row2 { display: flex; gap: 20px; align-items: center; margin-top: 32px; }
+    .ring { position: relative; width: 72px; height: 72px; flex: none; }
+    .ring svg { width: 72px; height: 72px; transform: rotate(-90deg); }
+    .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 26px/1 'Inter', sans-serif; color: #000; }
+    .playnow { padding-left: 10px; gap: 16px; }
+    .mini-seek { position: absolute; left: var(--safe-x); right: 820px; bottom: 120px; }
+  </style>
+  <div class="credits-pic img" style="background-image:url(https://picsum.photos/seed/aio-e3/540/1080)"></div>
+  <div class="credits">
+    <b>Directed by</b>Ines Valtonen
+    <b>Written by</b>Teodor Marsh<br>&amp; Priya Okafor
+    <b>Director of Photography</b>Aurelio Benn
+    <b>Editor</b>Hanne Lisk
+    <b>Music by</b>The Quiet Engines
+    <b>Production Designer</b>Cass Oduya
+  </div>
+  <div class="ne-scrim"></div>
+  <div class="mini-seek"><div class="track"><div class="buf" style="width:100%"></div><div class="played" style="width:97%"></div></div><div class="times"><span>50:39</span><span>-1:31</span></div></div>
+  <div class="ne">
+    <div class="shot img" style="background-image:url(https://picsum.photos/seed/aio-e4/1360/764)"></div>
+    <div class="pad">
+      <div class="up">Up next &middot; S1 E4</div>
+      <h3>Isobars</h3>
+      <div class="sub">51 min &middot; 4K DV cached version ready</div>
+      <div class="row2">
+        <span class="btn btn-white playnow focus" style="height:88px">
+          <span class="ring">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="6"/><circle cx="36" cy="36" r="30" fill="none" stroke="#6152df" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="75.4"/></svg>
+            <span>6</span>
+          </span>
+          Play next episode
+        </span>
+        <span class="btn btn-outline">Watch credits</span>
+      </div>
+    </div>
+  </div>
+</div></div>
+<figcaption><b>6. Next-episode card over the end credits.</b> Follows the web <code>next-episode.tsx</code> card (gray-950 paper, white/10 border, rounded-xl, 16:9 still, uppercase muted "Up next") scaled for TV. The web app's thin countdown bar becomes a brand-500 ring inside the focused Play button (an arc mesh in GL, 10 s total, 6 s left shown). Back or "Watch credits" dismisses it.</figcaption>
+</figure>
+</div>
+
+<script>
+// Scale each 1920x1080 screen to its frame's width.
+function fit() { document.querySelectorAll('.frame').forEach(f => f.firstElementChild.style.setProperty('--s', f.clientWidth / 1920)); }
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
