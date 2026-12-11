@@ -9,4 +9,6 @@ void login_glows_draw(void); /* the sign-in's two glows, where they are now */
 void login_backdrop_draw(void); /* the sign-in's whole background (its picture, the glows over it): the same from signing in through the loading and the guide */
 void login_glow_bake(void);   /* (in the tick) the glows, small, for the glass over them */
 GLuint login_glow_tex(void);  /* that picture (upside down, as targets are), 0 none */
+void login_finish(const char *ak); /* signed in (AIO filled and saved): the account comes down, then Home */
+void login_switch_profile(void);   /* Settings > Switch profile: who's watching, for the signed-in configuration */
 #endif

@@ -1139,7 +1139,7 @@ static int load(void) {
 /* the tour (tour 1) or the version's page, over whatever is on screen */
 static void open_guide(int tour) {
   W.n = 0; W.tour = tour;
-  if (tour) { for (int i = 0; i < NTOUR; i++) { Page *pg = &W.p[W.n++]; memset(pg, 0, sizeof *pg); snprintf(pg->title, sizeof pg->title, "%s", TOUR[i].t); snprintf(pg->lead, sizeof pg->lead, "%s", TOUR[i].l);
+  if (tour) { for (int i = 0; i < NTOUR; i++) { if (TOUR[i].pv == PV_STREAMS || TOUR[i].pv == PV_TORRENTS || TOUR[i].pv == PV_THANKS) continue; /* (AIOStreams: no speed test, torrents or support pages; Play's first version is in Settings) */ Page *pg = &W.p[W.n++]; memset(pg, 0, sizeof *pg); snprintf(pg->title, sizeof pg->title, "%s", TOUR[i].t); snprintf(pg->lead, sizeof pg->lead, "%s", TOUR[i].l);
       for (int b = 0; b < MAXB && TOUR[i].b[b]; b++) { snprintf(pg->b[b], sizeof pg->b[b], "%s", TOUR[i].b[b]); pg->ic[b] = TOUR[i].ic[b]; pg->nb++; } pg->pv = TOUR[i].pv; pg->ctl = TOUR[i].ctl;
       if (pg->pv == PV_CUSTOM && home_rows_only()) snprintf(pg->b[0], sizeof pg->b[0], "%s", "Arrange rows"); /* (a rows-only face: no layout, colours or trailers to promise; the words its Settings row has) */
       if (pg->pv == PV_YOURKEYS) { int tm = !tmdb_builtin(), tk = !trakt_builtin(); ykOff = 0; /* (a key this build carries is not asked for: its step goes, and the page with both) */

@@ -16,6 +16,7 @@
 #include "core/net.h"
 #include "core/store.h"
 #include "platform/plat.h"
+#include "core/aioprefs.h"
 #include <pthread.h>
 #include <time.h>
 #include <SDL2/SDL.h>
@@ -311,7 +312,13 @@ void best_facts(const Stream *s, const TvCaps *c, double mbps, double durMin, Be
    speed measured when the setting was switched on: 15% for a direct (debrid) file, a steady line the player buffers
    ahead on (30% kept an 80 GB remux off a 100 Mbit/s TV that measures 90), 60% for a torrent, whose swarm is uneven. The first resolution with such a stream wins (its
    best one); when nothing fits anywhere, the lightest stream at the TV's resolution. */
+#ifndef SB_BEST_PURE
+static void first_sum(const Stream *s, char *out, size_t cap) { size_t i = 0; for (const char *p = s->name; *p && *p != '\n' && i + 1 < cap; p++) out[i++] = *p; out[i] = 0; } /* (its first line, for the log and the player's status) */
+#endif
 const Stream *best_pick(const Stream *const *list, int n, double durMin, const TvCaps *c, double mbps, BestRate *out) {
+#ifndef SB_BEST_PURE
+  if (best_on()) { for (int i = 0; i < n; i++) if (list[i] && list[i]->url[0]) { if (out) { memset(out, 0, sizeof *out); out->s = list[i]; first_sum(list[i], out->sum, sizeof out->sum); } return list[i]; } return NULL; } /* AIOStreams' "Auto-play the first version": the first in its order, no scoring */
+#endif
   if (!c) { c = best_caps(); if (!c) c = &FALLBACK; }
   if (mbps < 0) mbps = best_net_mbps();
   if (durMin <= 0) durMin = 100;
@@ -344,7 +351,7 @@ const Stream *best_pick(const Stream *const *list, int n, double durMin, const T
 int best_dts_mode(void) { return 0; } /* the scoring test: Auto, as the web app scores */
 #endif
 #ifndef SB_BEST_PURE
-int best_on(void) { return !strcmp(store_get("autoBest", "false"), "true"); }
+int best_on(void) { return !strcmp(store_get("autoPlayFirst", "false"), "true"); } /* AIOStreams' "Auto-play the first version" (core/aioprefs.c keeps it in step with the server); the speed-test "autoBest" is gone */
 int best_dur(const cJSON *meta, const char *type) {
   const cJSON *rt = meta ? cJSON_GetObjectItemCaseSensitive(meta, "runtime") : NULL; char b[64] = "";
   if (cJSON_IsString(rt) && rt->valuestring) snprintf(b, sizeof b, "%s", rt->valuestring); else if (cJSON_IsNumber(rt)) snprintf(b, sizeof b, "%g", rt->valuedouble);
@@ -578,12 +585,22 @@ static void say(void) {
   if (slow && k < sizeof t) { snprintf(n, sizeof n, "%d", F.wait); snprintf(t + k, sizeof t - k, "  \xc2\xb7  %s", F.wait == 1 ? T("waiting for 1 addon") : T1("waiting for {n} addons", "n", n)); }
   F.status(t, F.ud);
 }
+/* the version this title last played in on this TV (core/stremio.c keeps it per title and video): when it is in the new
+   answer (same release, else same name and description), it comes first, as AIOStreams resumes in the version it was in */
+static const Stream *kept_match(const Stream **l, int n, BestRate *r) {
+  const cJSON *all = store_node("streams"), *it, *k = NULL; size_t vl = strlen(F.vid); if (!best_on() || !cJSON_IsObject(all)) return NULL;
+  cJSON_ArrayForEach(it, all) { size_t kl = it->string ? strlen(it->string) : 0; if (kl > vl && it->string[kl - vl - 1] == '_' && !strcmp(it->string + kl - vl, F.vid)) k = it; }
+  if (!k) return NULL; const char *fn = js_str(k, "filename", ""), *nm = js_str(k, "name", ""), *ti = js_str(k, "title", "");
+  for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) { const Stream *s = l[i]; if (!s->url[0]) continue;
+    if (pass ? (*nm && !strcmp(s->name, nm) && !strcmp(s->title, ti)) : (*fn && !strcmp(s->filename, fn))) { memset(r, 0, sizeof *r); r->s = s; first_sum(s, r->sum, sizeof r->sum); fprintf(stderr, "[best] the version it last played in\n"); return s; } }
+  return NULL;
+}
 static void decide(int force) {
   if (!F.on || F.fin) return;
   double el = app_now() - F.t0;
   if (!F.done && !force && el < 10) return;
   const Stream **l = F.n ? malloc(F.n * sizeof *l) : NULL; int nl = 0; for (int i = 0; i < F.n; i++) if (!was_skipped(&F.all[i])) l[nl++] = &F.all[i]; /* never one that just failed */
-  BestRate r; const Stream *b = best_pick(l, nl, F.dur, NULL, -1, &r); free(l);
+  BestRate r; const Stream *b = kept_match(l, nl, &r); if (!b) b = best_pick(l, nl, F.dur, NULL, -1, &r); free(l);
   if (!b) { if (!F.done && el < 30) return; F.fin = 1; BestDoneCb cb = F.cb; void *ud = F.ud; fprintf(stderr, "[best] nothing suits this TV (%d streams)\n", F.n); flow_end(); if (cb) cb(NULL, NULL, ud); return; }
   F.fin = 1; char info[2048]; best_stream_info(b, info, sizeof info); if (strlen(info) > 160) info[160] = 0; fprintf(stderr, "[best] %s | %s\n", r.sum, info);
   if (F.status) F.status(r.sum, F.ud);
@@ -613,6 +630,7 @@ void best_choose_cancel(unsigned tok) { if (F.on && F.tok == tok) flow_end(); }
 
 void best_tick(void) {
   static unsigned frame; if (frame == app_frame() && frame) return; frame = app_frame(); /* safe to call from more than one place */
+  aioprefs_tick(); /* (the AIOStreams settings kept in step with the server: here, the one tick every screen runs) */
   int cr = 0, csure = 0, ccfg = -1, sr = 0, sok = 0; TvCaps c; double mb = 0;
   pthread_mutex_lock(&mailMu); if (mail.capsReady) { cr = 1; c = mail.caps; csure = mail.capsSure; ccfg = mail.dtsCfg; mail.capsReady = 0; } if (mail.speedReady) { sr = 1; sok = mail.speedOk; mb = mail.mbps; mail.speedReady = 0; } pthread_mutex_unlock(&mailMu);
   if (cr) caps_landed(&c, csure, ccfg);

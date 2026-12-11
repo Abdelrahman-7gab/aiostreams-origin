@@ -85,7 +85,7 @@ static void open_page(int mode) {
   app_overlay = &page; }
 static void finish(void) { W.open = W.closing = W.choosing = 0; if (W.typing) start_text(0); if (app_overlay == &page) app_overlay = NULL; face_cache_clear(); }
 static void close_page(void) { if (!W.open || W.closing) return; W.closing = 1; W.closeAt = app_now(); tween_to(&W.in, 0, 0.3f, EASE_CSS_EASE); orbs_push(&W.co, ORB_BACK, 0.6f); }
-void whos_open(int manage) { (void)manage; if (player_open()) return; W.from = 1; W.sel = index_of(profiles_active()); W.onManage = 0; W.manage = 0; open_page(M_PICK); }
+void whos_open(int manage) { (void)manage; if (1 || player_open()) return; /* (AIOStreams: hidden) */ W.from = 1; W.sel = index_of(profiles_active()); W.onManage = 0; W.manage = 0; open_page(M_PICK); }
 int whos_is_open(void) { return W.open; }
 int whos_start_done(void) { return W.startShown; } /* (the start's Who's watching settled: shown, or not to be shown) */
 int whos_covers(void) { return W.open && !W.closing && !W.choosing && W.in.v >= 0.999f; }
@@ -96,7 +96,7 @@ void whos_tick(void) {
   if (rsPending && !player_open() && !profiles_switching()) remote_switch_now(); /* (the film closed: the phone's switch now) */
   if (SCR == SCR_LOGIN) { W.startShown = 0; return; } /* (signing in: the page comes once Home is there, as at a start) */
   if (W.startShown || !app_splash_done) return;
-  if (!profiles_on() || !profiles_ask_at_start()) { if (app_splash_done) W.startShown = 1; return; }
+  if (1 || !profiles_on() || !profiles_ask_at_start()) { if (app_splash_done) W.startShown = 1; return; } /* (AIOStreams: the server's profiles are chosen at sign-in and in Settings, Switch profile; the local ones stay hidden) */
   if (app_launch_cast || player_open() || SCR == SCR_LOGIN || app_overlay || welcome_is_open()) { if (app_launch_cast || player_open()) W.startShown = 1; return; }
   W.startShown = 1; W.from = 0; W.sel = index_of(profiles_active()); W.onManage = 0; W.manage = 0; open_page(M_PICK); tween_set(&W.in, 1); W.openAt = app_now() + 0.45; } /* (the faces a moment later: the app's first busy second passes behind the still page) */
 
@@ -439,7 +439,7 @@ static void strip_draw_(void) {
     hit_add(cx - c / 2, cy - c / 2, c, c + 40, hit_strip, NULL, i, 0); gfx_opacity_pop(); } }
 static int strip_origin(float *x, float *y) { *x = (float)S.sel * 100; *y = 100; return 1; }
 static Screen strip = { NULL, NULL, strip_key, strip_tick, strip_draw, NULL, NULL, NULL, strip_origin, NULL };
-void whos_strip_open(void) { if (!profiles_on() || player_open()) return; S.n = 0; for (int i = 0; i < profiles_count() && S.n <= PROF_MAX; i++) if (strcmp(profiles_at(i)->id, profiles_active())) S.idx[S.n++] = i; /* (the one watching is in the clock already: only the others) */
+void whos_strip_open(void) { if (1 || !profiles_on() || player_open()) return; /* (AIOStreams: hidden) */ S.n = 0; for (int i = 0; i < profiles_count() && S.n <= PROF_MAX; i++) if (strcmp(profiles_at(i)->id, profiles_active())) S.idx[S.n++] = i; /* (the one watching is in the clock already: only the others) */
   S.open = 1; S.closing = 0; S.sel = 0; S.at = app_now(); for (int i = 0; i <= PROF_MAX + 1; i++) { tween_set(&S.fS[i], i == 0); S.g[i].s = 1; S.g[i].v = 0; } tween_set(&S.in, 0); tween_to(&S.in, 1, 0.22f, EASE_OUT); app_overlay = &strip; }
 
 /* ---- what a switch starts again: everything that keeps a person's state ---- */
