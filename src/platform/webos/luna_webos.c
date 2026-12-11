@@ -1,4 +1,3 @@
-/* Adapted from stremio-origin/webos, GPL-3.0: src/platform/webos/luna_webos.c (unchanged but for the app id default and SB_ env names) */
 /* webOS: calls to system services over luna-service2 (the TV's language from its settings service, and the
    like). Two ways, tried in this order:
    - the system's helper library (libhelpers), the one the TV's own SDL makes its calls through. Its handle is
@@ -50,8 +49,8 @@ static pthread_mutex_t hMu = PTHREAD_MUTEX_INITIALIZER;
 static int helpers(void) {
   pthread_mutex_lock(&hMu);
   if (!hState) { hState = -1;
-    void *H = getenv("AIO_NOHELPERS") ? NULL : dlopen("libhelpers.so.2", RTLD_NOW); /* AIO_NOHELPERS=1: development, the own handle only */
-    if (!H && !getenv("AIO_NOHELPERS")) H = dlopen("libhelpers.so", RTLD_NOW);
+    void *H = getenv("SB_NOHELPERS") ? NULL : dlopen("libhelpers.so.2", RTLD_NOW); /* SB_NOHELPERS=1: development, the own handle only */
+    if (!H && !getenv("SB_NOHELPERS")) H = dlopen("libhelpers.so", RTLD_NOW);
     if (H) { *(void **)(&hCall) = dlsym(H, "HLunaServiceCall"); *(void **)(&hMsg) = dlsym(H, "HLunaServiceMessage"); *(void **)(&hUnreg) = dlsym(H, "HUnregisterServiceCallback"); }
     if (hCall && hMsg) hState = 1;
     fprintf(stderr, "[luna] system helper library: %s\n", hState > 0 ? "in use" : "not there (own handle)"); }
@@ -97,7 +96,7 @@ static int setup(void) {
   if (!syms()) return 0;
   /* the window's own registration (SDL) holds the app id: anonymous first (a rooted TV lets it call anything),
      then a media-client name, which the developer-mode role allows (for com.webos.media only) */
-  const char *app = getenv("APPID"); if (!app) app = APP_ID; const char *shortId = strrchr(app, '.') ? strrchr(app, '.') + 1 : app;
+  const char *app = getenv("APPID"); if (!app) app = "io.github.abdelrahman7gab.nativeaio"; const char *shortId = strrchr(app, '.') ? strrchr(app, '.') + 1 : app;
   char name[160]; snprintf(name, sizeof name, "com.webos.media.client.%s.sys%d", shortId, (int)getpid());
   const char *tries[2] = { NULL, name }; LSErr e; memset(&e, 0, sizeof e);
   for (int i = 0; i < 2 && !bus; i++) { err_reset(&e); LSHandle *h = NULL;
@@ -200,7 +199,7 @@ static LSHandle *appBus; static void *appCtx; static int appTried;
 static int app_bus(void) { /* under callMu */
   if (appTried) return appBus != NULL; appTried = 1;
   if (!syms() || !lsCall) return 0;
-  const char *app = getenv("APPID"); if (!app) app = APP_ID;
+  const char *app = getenv("APPID"); if (!app) app = "io.github.abdelrahman7gab.nativeaio";
   LSErr e; memset(&e, 0, sizeof e); err_reset(&e); LSHandle *h = NULL;
   if (!lsRegister(app, &h, &e) || !h) { fprintf(stderr, "[luna] screen saver handle: %s refused (%d %s), the usual way instead\n", app, e.error_code, e.message ? e.message : "?"); err_reset(&e); return 0; }
   void *c = gCtxNew(), *lp = gLoopNew(c, 0); err_reset(&e);

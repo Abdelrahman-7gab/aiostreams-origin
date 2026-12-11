@@ -18,3 +18,6 @@ AGPL-3.0, see [LICENSE](LICENSE).
 - [native-aio](https://github.com/thomasrtg/native-aio) by thomasrtg (AGPL-3.0): a native AIOStreams client
   for Samsung TVs, used as a reference for the client side.
 - [openlgtv/buildroot-nc4](https://github.com/openlgtv/buildroot-nc4): the webOS SDK the build uses.
+- Since the switch to stremio-origin as the app (docs/FORK_PLAN.md), the whole app (src/ except src/core/aio.*,
+  third_party/, assets/, tests/ and most of tools/) is stremio-origin/webos 1.2.1 by its authors (GPL-3.0, licence in
+  third_party/licenses/stremio-origin-LICENSE; per-file notices kept), combined with this AGPL-3.0 work under GPLv3 §13.

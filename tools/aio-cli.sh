@@ -11,7 +11,7 @@ OUT=$ROOT/build/mac-cli
 [ -f "$CJSON_DIR/cJSON.c" ] || { echo "cJSON not found in $CJSON_DIR (set CJSON_DIR)" >&2; exit 1; }
 mkdir -p "$OUT"
 cc -std=c11 -Wall -Wextra -Wno-unused-parameter -O1 -g -UNDEBUG \
-    -I"$ROOT/src/core" -I"$CJSON_DIR" \
+    -I"$ROOT/src" -I"$ROOT/src/core" -I"$CJSON_DIR" \
     "$ROOT/src/core/aio.c" "$ROOT/tools/net_mac_cli.c" "$ROOT/tools/aio-cli.c" "$CJSON_DIR/cJSON.c" \
     -lcurl -o "$OUT/aio-cli"
 exec "$OUT/aio-cli" "$@"

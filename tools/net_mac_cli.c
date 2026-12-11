@@ -1,6 +1,6 @@
 /* A minimal net_request() for the Mac command-line test (tools/aio-cli.c), on the system libcurl.
    Not the engine's net.c: no job queue, and a hook (net_mock) so the self-check can answer offline. */
-#include "net.h"
+#include "core/aio_net.h"
 #include <curl/curl.h>
 #include <stdlib.h>
 #include <string.h>

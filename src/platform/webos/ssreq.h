@@ -1,10 +1,9 @@
-/* Adapted from stremio-origin/webos, GPL-3.0: src/platform/webos/ssreq.h (unchanged) */
 /* The TV's screen-saver request (tvpower registerScreenSaverRequest), read: whether it says the screen saver is about
    to start ("state" "Active", at the top level) and its timestamp, copied as it came (a number or a string, never
    rounded), whatever the spacing. The TV sends it pretty-printed ("state": "Active"); the literal "state":"Active"
    this looked for never matched, nothing was answered and the screen saver came over the film. Pure: tests/ssreq. */
-#ifndef SSREQ_H
-#define SSREQ_H
+#ifndef SB_SSREQ_H
+#define SB_SSREQ_H
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>

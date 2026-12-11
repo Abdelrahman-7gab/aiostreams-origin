@@ -4,7 +4,7 @@
    field names are checked against packages/server/src/routes/jellyfin/ (*.ts) of the same repo. */
 #define _POSIX_C_SOURCE 200809L
 #include "aio.h"
-#include "net.h"
+#include "core/aio_net.h"
 #include "cJSON.h"
 #include <ctype.h>
 #include <fcntl.h>

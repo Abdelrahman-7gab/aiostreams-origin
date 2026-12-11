@@ -7,13 +7,14 @@
      url <session.json> <id> <sourceId>  the URL the player would open (may hold the token: don't share it)
      selftest                            offline checks of the pure logic and the parsing */
 #include "aio.h"
-#include "net.h"
+#include "core/aio_net.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+int net_init(void); /* tools/net_mac_cli.c */
 extern NetResp (*net_mock)(const char *method, const char *url, const char *const *headers, const char *body);
 
 static int fail(const char *what, int rc, const AioErr *e)

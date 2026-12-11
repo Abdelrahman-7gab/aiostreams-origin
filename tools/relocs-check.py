@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Adapted from stremio-origin/webos, GPL-3.0: tools/relocs-check.py (unchanged)
 # webOS 3's loader (glibc 2.19, BIND_NOW) reads DT_REL and DT_JMPREL as one table: they must be adjacent in every ARM
 # binary we ship (tools/webos-relocs.ld keeps them so). tools/relocs-check.py <elf>...: exit 1 naming any that are not
 import struct, sys

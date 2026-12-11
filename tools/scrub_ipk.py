@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Adapted from stremio-origin/webos, GPL-3.0: tools/scrub_ipk.py (unchanged)
 # scrub_ipk.py <file.ipk>: the archives record who built them (the user and group names, the ids); the package
 # carries "root" and 0 instead, so nothing of the build machine travels with it. The contents are unchanged.
 import io, sys, tarfile

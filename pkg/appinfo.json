@@ -1,15 +1,17 @@
 {
   "id": "io.github.abdelrahman7gab.nativeaio",
   "version": "0.1.0",
-  "vendor": "abdelrahman7gab",
+  "vendor": "AIOStreams (unofficial)",
   "type": "native",
   "main": "aiostreams",
   "title": "AIOStreams",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
-  "bgColor": "#070707",
+  "bgImage": "bgImage.png",
+  "imageForRecents": "imageForRecents.png",
+  "bgColor": "#000000",
   "iconColor": "#101010",
   "resolution": "1920x1080",
-  "requiredPermissions": ["all", "settings.query", "systemconfig.query"],
+  "requiredPermissions": ["all", "settings.query", "systemconfig.query", "application.launcher", "physicaldevice.query"],
   "nativeLifeCycleInterfaceVersion": 2
 }
