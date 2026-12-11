@@ -10,6 +10,8 @@ STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 A="$STAGE/app"; mkdir -p "$A/assets"
 cp "$ROOT"/pkg/{appinfo.json,icon.png,largeIcon.png,bgImage.png,imageForRecents.png} "$A/"
 cp "$ROOT/build/webos/aiostreams" "$A/aiostreams"; chmod 755 "$A/aiostreams"
+if [ -f "$ROOT/build/webos/libsbdts.so" ] && ! grep -q sbd_prev_get "$ROOT/build/webos/libsbdts.so" && [ "${SBD_PREVIEW:-1}" != 0 ]; then
+  echo "the converter library has no video decoders, so this package would have no seek previews: rebuild it (tools/build-ffmpeg.sh webos), or set SBD_PREVIEW=0 to package it without previews on purpose" >&2; exit 1; fi
 if [ -f "$ROOT/build/webos/libsbdts.so" ]; then cp "$ROOT/build/webos/libsbdts.so" "$A/"; else echo "note: no build/webos/libsbdts.so (tools/build-ffmpeg.sh webos): DTS-only files will play without sound" >&2; fi
 cp "$ROOT"/assets/{icon.png,logo.png,splashicon.png,splashbg.jpg,cacert.pem,whatsnew.json,awards.json} "$ROOT"/assets/icons*.json "$A/assets/"
 cp -R "$ROOT/assets/fonts" "$ROOT/assets/i18n" "$ROOT/assets/sounds" "$ROOT/assets/guide" "$ROOT/assets/flags" "$A/assets/"

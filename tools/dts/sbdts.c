@@ -44,7 +44,11 @@
 #define EPS 0.0015
 #define PMT_PID 0x1000 /* the TS writer's first PMT */
 
+#ifdef SBD_NO_DOVI /* built without tools/dovi (no Rust toolchain): SBD_DV81 sends the HDR10 base layer only (no RPU, no DV descriptor) */
+static ptrdiff_t sbdovi_to81(const uint8_t *src, size_t len, uint8_t *dst, size_t cap) { (void)src; (void)len; (void)dst; (void)cap; return -1; }
+#else
 extern ptrdiff_t sbdovi_to81(const uint8_t *src, size_t len, uint8_t *dst, size_t cap); /* tools/dovi: one RPU for 8.1, its size or -1 */
+#endif
 
 typedef struct QE { AVPacket *p; double t; int seg, has; struct QE *next; } QE;   /* t: decode time (s); has: decode time known */
 typedef struct { QE *h, *t; size_t bytes; int n; } Q;
@@ -331,7 +335,11 @@ static SbdSrc *sbd_open(sbd_read rd, void *ud, long long size, int audioOrd, int
     const AVDOVIDecoderConfigurationRecord *dv = sd && sd->size >= sizeof *dv ? (const void *)sd->data : NULL;
     if (dv && V->codecpar->codec_id == AV_CODEC_ID_HEVC && dv->rpu_present_flag && dv->bl_present_flag) {
       s->info.dvIn = dv->dv_profile;
+#ifdef SBD_NO_DOVI
+      if (dv->dv_profile == 7 && (flags & SBD_DV81)) s->dv81 = 1;   /* the base layer alone, as HDR10 (every RPU left out) */
+#else
       if (dv->dv_profile == 7 && (flags & SBD_DV81)) { s->dv81 = 1; s->info.dvOut = 8; dv_desc(s, 8, dv->dv_level, 1); }   /* 8.1: an HDR10 base */
+#endif
       else if ((dv->dv_profile == 8 || dv->dv_profile == 5) && !dv->el_present_flag) { s->info.dvOut = dv->dv_profile; dv_desc(s, dv->dv_profile, dv->dv_level, dv->dv_bl_signal_compatibility_id); } } }
   if ((flags & SBD_DV81) && !s->dv81) { snprintf(err, errn, "not a Dolby Vision profile 7 picture"); goto fail; }
   if (flags & SBD_COPYAUDIO) { /* the track as it is: one the TS writer can carry */
@@ -375,7 +383,7 @@ index:
   s->info.indexed = indexed; s->info.nseg = s->nseg; s->info.width = V->codecpar->width; s->info.height = V->codecpar->height;
   s->info.inCh = A->codecpar->ch_layout.nb_channels; s->info.outKbps = s->enc ? (int)(s->enc->bit_rate / 1000) : (int)(A->codecpar->bit_rate / 1000);
   snprintf(s->info.vcodec, sizeof s->info.vcodec, "%s", avcodec_get_name(V->codecpar->codec_id)); snprintf(s->info.acodec, sizeof s->info.acodec, "%s", avcodec_get_name(A->codecpar->codec_id));
-  { char pic[40] = ""; if (s->dv81) snprintf(pic, sizeof pic, "Dolby Vision 7 as 8.1, "); else if (s->info.dvOut) snprintf(pic, sizeof pic, "Dolby Vision %d, ", s->info.dvOut);
+  { char pic[40] = ""; if (s->dv81) snprintf(pic, sizeof pic, s->info.dvOut ? "Dolby Vision 7 as 8.1, " : "Dolby Vision 7 as HDR10, "); else if (s->info.dvOut) snprintf(pic, sizeof pic, "Dolby Vision %d, ", s->info.dvOut);
     if (s->copyA) snprintf(s->info.path, sizeof s->info.path, "%s%s %d ch copied", pic, avcodec_get_name(A->codecpar->codec_id), s->info.outCh);
     else snprintf(s->info.path, sizeof s->info.path, "%s%s decoded, AC3 %s %d kb/s", pic, A->codecpar->codec_id == AV_CODEC_ID_DTS ? "DTS core" : "TrueHD 5.1", s->info.outCh >= 6 ? "5.1" : "2.0", s->info.outKbps); }
   return s;
