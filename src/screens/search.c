@@ -28,6 +28,8 @@
 
 #define SKEYS "abcdefghijklmnopqrstuvwxyz1234567890"
 #define NK 36
+static const char *const AKEYS[NK] = { "ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ة", "ى", "ء", "أ", "إ", "آ", "ؤ", "ئ" };
+#define NB 4 /* the last row: Space, backspace, Clear, the letters' language */
 #define SCOLS 6
 #define SMAX 24
 #define NCAT 16
@@ -39,7 +41,7 @@
 #define RIGHT_X (72.0f + 620)
 #define GRID_W (SB_W - 72 - RIGHT_X)
 static struct {
-  int zone; /* 0 kb (kr -1: the bar's keyboard button), 1 sug, 2 res */ int typing; /* the system keyboard types into the field */ int kr, kc, si, ri; char q[48]; unsigned tok; int built;
+  int zone; /* 0 kb (kr -1: the bar's keyboard button), 1 sug, 2 res */ int typing; /* the system keyboard types into the field */ int kr, kc, si, ri, ar; char q[96]; /* ar: the keyboard shows Arabic letters */ unsigned tok; int built;
   ItemList items; char sug[6][128]; int nsug; int loading, final;
   ItemList top, cat[NCAT]; int topDone, ncat, catDone[NCAT], topFail, catFail[NCAT], allFailed; double liveAt, catAt; int livePending, catPending;
   Tween kfx, kfy, kfw, caretX; double caretAt; int caretSeen; /* (the text cursor's glide and breath) */
@@ -58,13 +60,13 @@ static struct {
   struct { Item it; char pu[512]; float x, y; double goneAt; } gh[SMAX]; int ngh; /* titles leaving: a short fade where they were */
 } S;
 static int rows_of(void) { return (NK + SCOLS - 1) / SCOLS; }
-static int key_at(int r, int c) { if (r < rows_of()) return r * SCOLS + c; return NK + (c / 2 < 2 ? c / 2 : 2); } /* the last row: Space, backspace, (clear) */
+static int key_at(int r, int c) { if (r < rows_of()) return r * SCOLS + c; return NK + (c < NB ? c : NB - 1); } /* the last row: Space, backspace, Clear, language (kc 0..3) */
 static void live(void);
 /* a link instead of words: a stream address or a magnet link, played as it is */
 static int is_link(const char *s) { while (*s == ' ') s++; return !strncasecmp(s, "http://", 7) || !strncasecmp(s, "https://", 8) || !strncasecmp(s, "magnet:", 7); }
 static void link_label(char *out, size_t cap);
 static void link_set(const char *u) { while (*u == ' ') u++; snprintf(S.link, sizeof S.link, "%s", u); char *e = S.link + strlen(S.link); while (e > S.link && (e[-1] == ' ' || e[-1] == '\n' || e[-1] == '\r')) *--e = 0;
-  { char nm[200]; link_label(nm, sizeof nm); snprintf(S.q, sizeof S.q, "%.40s", nm); } S.livePending = 0; live(); } /* (the field says what it is, never a cut address) */
+  { char nm[200]; link_label(nm, sizeof nm); snprintf(S.q, sizeof S.q, "%.88s", nm); } S.livePending = 0; live(); } /* (the field says what it is, never a cut address) */
 /* what a link is called: a magnet's name (dn=), else its file's name, else its site */
 static void link_label(char *out, size_t cap) { const char *u = S.link; out[0] = 0; char t[300] = "";
   if (!strncasecmp(u, "magnet:", 7)) { const char *d = strstr(u, "dn="); if (d) { size_t l = strcspn(d + 3, "&"); snprintf(t, sizeof t, "%.*s", (int)(l < 290 ? l : 290), d + 3); } }
@@ -83,10 +85,11 @@ static void play_link(void) {
   { char host[96] = ""; if (!st.p2p) { const char *h = strstr(S.link, "://"); h = h ? h + 3 : S.link; size_t hl = strcspn(h, "/?#:"); snprintf(host, sizeof host, "%.*s", (int)(hl < 90 ? hl : 90), h); if (!strncmp(host, "www.", 4)) memmove(host, host + 4, strlen(host + 4) + 1); }
     char sl[140]; if (host[0]) snprintf(sl, sizeof sl, "%s \xc2\xb7 %s", T("Direct link"), host); else snprintf(sl, sizeof sl, "%s", T("Direct link")); if (!st.p2p) player_next_src(sl, 0); } /* (a magnet: the engine's peers say it, as any torrent) */
   player_link_from(linkPhone); player_next_art(T(linkPhone ? "Link from your phone" : "Your link"), "", "", ""); linkPhone = 0; player_play_at(&st, "movie", "link", "link", 0); } /* (its title: what it is; the file's own name stays the stream's, in its details) */
-static void set_q(const char *q) { S.link[0] = 0; snprintf(S.q, sizeof S.q, "%.40s", q); S.liveAt = app_now() + 0.26; S.livePending = 1; }
+static void set_q(const char *q) { S.link[0] = 0; snprintf(S.q, sizeof S.q, "%.88s", q); S.liveAt = app_now() + 0.26; S.livePending = 1; }
 static void type_key(int ki) {
-  char q[64]; snprintf(q, sizeof q, "%s", S.q); size_t n = strlen(q);
-  if (ki < NK) { if (n < 40) { q[n] = SKEYS[ki]; q[n + 1] = 0; } }
+  char q[100]; snprintf(q, sizeof q, "%s", S.q); size_t n = strlen(q);
+  if (ki < NK) { const char *k = S.ar ? AKEYS[ki] : NULL; size_t kl = k ? strlen(k) : 1; if (n + kl < 88) { if (k) memcpy(q + n, k, kl); else q[n] = SKEYS[ki]; q[n + kl] = 0; } }
+  else if (ki == NK + 3) { S.ar = !S.ar; return; } /* the letters' language */
   else if (ki == NK) { if (n && q[n - 1] != ' ') { q[n] = ' '; q[n + 1] = 0; } }  /* space */
   else if (ki == NK + 1) { if (n) { n--; while (n && ((unsigned char)q[n] & 0xc0) == 0x80) n--; q[n] = 0; } } /* backspace */
   else if (ki == NK + 2) q[0] = 0;                                                  /* clear */
@@ -171,7 +174,7 @@ static void on_cat(ItemList *l, int cached, void *ud) { (void)cached; uintptr_t 
   S.cat[c] = *l; free(l); S.catDone[c] = 1; if (!S.firstAt) S.firstAt = app_now(); merge(); }
 static void urlenc(const char *s, char *out, size_t cap) { size_t o = 0; for (; *s && o + 4 < cap; s++) { unsigned char c = *s; if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') out[o++] = c; else o += snprintf(out + o, cap - o, "%%%02X", c); } out[o] = 0; }
 static void live(void) {
-  char q[48]; snprintf(q, sizeof q, "%s", S.q); char *e = q + strlen(q); while (e > q && e[-1] == ' ') *--e = 0; const char *p = q; while (*p == ' ') p++;
+  char q[96]; snprintf(q, sizeof q, "%s", S.q); char *e = q + strlen(q); while (e > q && e[-1] == ' ') *--e = 0; const char *p = q; while (*p == ' ') p++;
   if (!S.link[0] && is_link(p)) snprintf(S.link, sizeof S.link, "%s", p); /* (one typed in: a short one fits the field) */
   if (S.link[0]) { S.tok++; for (int c = 0; c < S.ncat; c++) itemlist_clear(&S.cat[c]); S.ncat = 0; itemlist_clear(&S.top); itemlist_clear(&S.coll); S.drawn = 1; /* a link: one card, it plays; nothing searched */
     Item *o = calloc(1, sizeof(Item)); snprintf(o->type, sizeof o->type, "link"); snprintf(o->id, sizeof o->id, "link"); snprintf(o->name, sizeof o->name, "%s", T("Play link"));
@@ -185,7 +188,7 @@ static void live(void) {
   S.catAt = app_now() + 0.5; S.catPending = 1;
 }
 static void cat_go(void) {
-  char q[48]; snprintf(q, sizeof q, "%s", S.q); char *e = q + strlen(q); while (e > q && e[-1] == ' ') *--e = 0; const char *p = q; while (*p == ' ') p++;
+  char q[96]; snprintf(q, sizeof q, "%s", S.q); char *e = q + strlen(q); while (e > q && e[-1] == ' ') *--e = 0; const char *p = q; while (*p == ' ') p++;
   static CatalogDef defs[NCAT]; int n = sb_search_defs(p, defs, NCAT); /* (static: each holds its addon's whole address) */
   for (int c = 0; c < S.ncat; c++) itemlist_clear(&S.cat[c]); S.ncat = n; for (int c = 0; c < n; c++) S.catDone[c] = S.catFail[c] = 0;
   fprintf(stderr, "[search] a query of %d character(s) in %d catalog(s)\n", (int)strlen(p), n); /* (never the words typed: the log may be shared) */
@@ -200,10 +203,10 @@ static void phone_tick(void) {
   if (!S.qrOk || now - S.typedAt < 2) return; S.typedAt = now;
   char t[2100]; int sq = httpd_typed(S.seqKnown ? S.seq : 0, t, sizeof t);
   if (!S.seqKnown) { S.seqKnown = 1; S.seq = sq; return; } /* what was typed before this visit stays out */
-  if (sq > S.seq) { S.seq = sq; S.phone = 1; app_glow_kick(); if (is_link(t)) { link_set(t); return; } S.link[0] = 0; snprintf(S.q, sizeof S.q, "%.40s", t); S.livePending = 0; live(); }
+  if (sq > S.seq) { S.seq = sq; S.phone = 1; app_glow_kick(); if (is_link(t)) { link_set(t); return; } S.link[0] = 0; snprintf(S.q, sizeof S.q, "%.88s", t); S.livePending = 0; live(); }
 }
 static void enter(const void *p) { (void)p; S.zone = (S.zone == 2 && S.items.n) ? 2 : 0; timer_start(&S.in, 0.42f); results_draw_state(); S.typedAt = app_now() - 0.8; phone_ask(); 
-  { const char *dq = getenv("AIO_MOCK") ? getenv("SB_SEARCH_Q") : NULL; if (dq && !S.q[0]) { snprintf(S.q, sizeof S.q, "%.40s", dq); live(); } } } /* (development, mock server only: a query typed in for scripted screenshots) */
+  { const char *dq = getenv("AIO_MOCK") ? getenv("SB_SEARCH_Q") : NULL; if (dq && !S.q[0]) { snprintf(S.q, sizeof S.q, "%.88s", dq); live(); } } } /* (development, mock server only: a query typed in for scripted screenshots) */
 static void kbd_stop(void);
 static void leave(void) { kbd_stop(); } /* Search keeps its query and results for when you come back (the system keyboard put away) */
 static int is_lnk(const Item *it) { return !strcmp(it->type, "link"); }
@@ -222,7 +225,7 @@ void search_typed(const char *u) {
   if (is_link(u) && strlen(u) > 12) { link_set(u); return; } /* (a link pasted in whole) */
   if (!strcmp(u, "\b")) { type_key(NK + 1); return; }
   if (!strcmp(u, " ")) { type_key(NK); return; }
-  char q[64]; snprintf(q, sizeof q, "%s", S.q); size_t n = strlen(q);
+  char q[100]; snprintf(q, sizeof q, "%s", S.q); size_t n = strlen(q);
   for (const char *p = u; *p && n < 40; p++) { unsigned char c = (unsigned char)*p; q[n++] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : (char)c; } q[n] = 0; set_q(q); }
 static void kbd_tap(int i, int b) { (void)i; (void)b; ptr_off(); if (!S.typing) { S.zone = 0; S.kr = -1; } } /* the pointer on the bar's keyboard button: focused only; the click's OK opens the system keyboard as the remote's does (opened here, the pointer resting on it opened it, and a click opened it and its own OK closed it again) */
 static int key(int k) {
@@ -238,10 +241,10 @@ static int key(int k) {
     if (k == K_BACK) return 0;
     nudge_start(&S.nudge, k); return 1; }
   if (S.zone == 0) {
-    if (k == K_LEFT) { if (S.kr == rows) S.kc = S.kc >= 2 ? S.kc - 2 : 0; else S.kc = S.kc > 0 ? S.kc - 1 : 0; }
-    else if (k == K_RIGHT) { int edge = S.kr == rows ? S.kc >= 4 : S.kc >= SCOLS - 1; if (edge) { if (S.nsug) { S.zone = 1; S.si = 0; } else if (S.items.n) { S.zone = 2; S.ri = 0; } } else S.kc = S.kc + (S.kr == rows ? 2 : 1) < SCOLS ? S.kc + (S.kr == rows ? 2 : 1) : SCOLS - 1; }
-    else if (k == K_UP) { if (S.kr > 0) S.kr--; else S.kr = -1; } /* (the top row: up to the bar's keyboard button) */
-    else if (k == K_DOWN) { if (S.kr < rows) S.kr++; }
+    if (k == K_LEFT) { S.kc = S.kc > 0 ? S.kc - 1 : 0; }
+    else if (k == K_RIGHT) { int edge = S.kr == rows ? S.kc >= NB - 1 : S.kc >= SCOLS - 1; if (edge) { if (S.nsug) { S.zone = 1; S.si = 0; } else if (S.items.n) { S.zone = 2; S.ri = 0; } } else S.kc++; }
+    else if (k == K_UP) { if (S.kr == rows) S.kc = S.kc * 3 / 2; if (S.kr > 0) S.kr--; else S.kr = -1; } /* (the top row: up to the bar's keyboard button) */
+    else if (k == K_DOWN) { if (S.kr < rows) { S.kr++; if (S.kr == rows) S.kc = S.kc * 2 / 3; } }
     else if (k == K_OK) type_key(key_at(S.kr, S.kc));
     else if (k == K_BACK) return 0;
     if (k != K_OK && z0 == S.zone && kr0 == S.kr && kc0 == S.kc) nudge_start(&S.nudge, k); /* the key with its ring */
@@ -250,7 +253,7 @@ static int key(int k) {
     else if (k == K_RIGHT) { if (S.si < S.nsug - 1) S.si++; }
     else if (k == K_DOWN) { if (S.items.n) { S.zone = 2; S.ri = 0; } }
     else if (k == K_UP) { topnav_focus(); return 1; }
-    else if (k == K_OK) { snprintf(S.q, sizeof S.q, "%.40s", S.sug[S.si]); S.livePending = 0; live(); }
+    else if (k == K_OK) { snprintf(S.q, sizeof S.q, "%.88s", S.sug[S.si]); S.livePending = 0; live(); }
     else if (k == K_BACK) { S.zone = 0; return 1; }
     if (k != K_OK && z0 == S.zone && si0 == S.si) nudge_start(&S.nudge, k);
   } else {
@@ -268,7 +271,7 @@ static int key(int k) {
 static void key_rect(int ki, float *x, float *y, float *w) {
   float kx = LEFT_X, ky = TOP_Y + 76 + 18;
   if (ki < NK) { *x = kx + (ki % SCOLS) * 92; *y = ky + (ki / SCOLS) * 74; *w = 84; }
-  else { *x = kx + (ki - NK) * 184; *y = ky + rows_of() * 74; *w = 176; }
+  else { *x = kx + (ki - NK) * 138; *y = ky + rows_of() * 74; *w = 130; }
   if (app_rtl()) *x = SB_W - *x - *w;
 }
 /* the text art of the results around the focus, for their pages (drawn there at 520x175): ready when one opens */
@@ -290,7 +293,7 @@ static void tick(float dt) {
   if (act && S.zone == 2 && S.ri < S.items.n) { float gx = (app_rtl() ? SB_W - RIGHT_X - 236 - (S.ri % SGC) * 272 : RIGHT_X + (S.ri % SGC) * 272), gy = row * SPITCH; ring_to(&S.ring, gx, gy, 0); } else ring_hide(&S.ring);
 }
 static void ptr_off(void) { if (topNav.active) topNav.active = 0; }
-static void key_focus(int ki, int b) { (void)b; int kr = ki < NK ? ki / SCOLS : rows_of(), kc = ki < NK ? ki % SCOLS : (ki - NK) * 2; ptr_off(); if (S.zone != 0 || S.kr != kr || S.kc != kc) { S.zone = 0; S.kr = kr; S.kc = kc; } }
+static void key_focus(int ki, int b) { (void)b; int kr = ki < NK ? ki / SCOLS : rows_of(), kc = ki < NK ? ki % SCOLS : ki - NK; ptr_off(); if (S.zone != 0 || S.kr != kr || S.kc != kc) { S.zone = 0; S.kr = kr; S.kc = kc; } }
 static void sug_focus(int i, int b) { (void)b; ptr_off(); if (S.zone != 1 || S.si != i) { S.zone = 1; S.si = i; } }
 static void res_focus(int i, int b) { (void)b; ptr_off(); if (S.zone != 2 || S.ri != i) { S.zone = 2; S.ri = i; } }
 static void draw(void) {
@@ -313,12 +316,13 @@ static void draw(void) {
     double since = app_now() - S.caretAt; float ca = S.typing || since < 0.6 ? 1 : 0.35f + 0.65f * (0.5f + 0.5f * cosf((float)((since - 0.6) * 6.2832 / 1.1)));
     float cx = rtl ? tx - S.caretX.v - 3 : tx + S.caretX.v; gfx_rrect(cx, qy + 20, 3, 36, 1.5f, col_alpha(ACC2 | 0xff000000u, ca)); }
   /* the keyboard: the accent block slides under the focused key */
-  for (int i = 0; i < NK + 3; i++) { float x, y, w; key_rect(i, &x, &y, &w); hit_add(x, y, w, 66, key_focus, NULL, i, 0); gfx_rrect(x, y, w, 66, 14, WHITE_A(15)); } /* every key's plate, under the accent too: no hole where it glides to */
+  for (int i = 0; i < NK + NB; i++) { float x, y, w; key_rect(i, &x, &y, &w); hit_add(x, y, w, 66, key_focus, NULL, i, 0); gfx_rrect(x, y, w, 66, 14, WHITE_A(15)); } /* every key's plate, under the accent too: no hole where it glides to */
   if (act && S.zone == 0 && S.kr >= 0 && !S.typing) { gfx_offset_push(nudge_x(&S.nudge), nudge_y(&S.nudge)); gfx_rrect(S.kfx.v, S.kfy.v, S.kfw.v, 66, 14, ACC); gfx_offset_pop(); } /* (not while the bar's button or the system keyboard has it) */
-  for (int i = 0; i < NK + 3; i++) { float x, y, w; key_rect(i, &x, &y, &w); int f = act && S.zone == 0 && key_at(S.kr, S.kc) == i;
+  for (int i = 0; i < NK + NB; i++) { float x, y, w; key_rect(i, &x, &y, &w); int f = act && S.zone == 0 && key_at(S.kr, S.kc) == i;
     float nx = f ? nudge_x(&S.nudge) : 0, ny = f ? nudge_y(&S.nudge) : 0;
     uint32_t fg = f ? ACC_FG : WHITE_A(219);
-    if (i < NK) { char s[2] = { (char)(SKEYS[i] >= 'a' ? SKEYS[i] - 32 : SKEYS[i]), 0 }; text_draw(s, x + w / 2 + nx, y + (66 - text_line_height(28)) / 2 + ny, 28, 700, fg, 0, 0, ALIGN_CENTER); }
+    if (i < NK) { char s[8] = { (char)(SKEYS[i] >= 'a' ? SKEYS[i] - 32 : SKEYS[i]), 0 }; if (S.ar) snprintf(s, sizeof s, "%s", AKEYS[i]); text_draw(s, x + w / 2 + nx, y + (66 - text_line_height(28)) / 2 + ny, 28, 700, fg, 0, 0, ALIGN_CENTER); }
+    else if (i == NK + 3) text_draw(S.ar ? "ABC" : "\xd8\xb9\xd8\xb1\xd8\xa8\xd9\x8a", x + w / 2 + nx, y + (66 - text_line_height(24)) / 2 + ny, 24, 700, fg, 0.4f, w - 16, ALIGN_CENTER); /* (عربي / ABC: the language it switches to) */
     else if (i == NK + 2) text_draw(T("Clear"), x + w / 2 + nx, y + (66 - text_line_height(24)) / 2 + ny, 24, 700, fg, 0.4f, w - 16, ALIGN_CENTER);
     else if (i == NK) text_draw(T("Space"), x + w / 2 + nx, y + (66 - text_line_height(24)) / 2 + ny, 24, 700, fg, 0.4f, w - 16, ALIGN_CENTER);
     else icon_draw("backspace", x + w / 2 - 15 + nx, y + 18 + ny, 30, fg); }
@@ -391,7 +395,7 @@ static void draw(void) {
   gfx_offset_pop(); gfx_opacity_pop(); gfx_clip_pop();
   gfx_offset_pop(); gfx_opacity_pop();
 }
-void search_dev_query(const char *q) { snprintf(S.q, sizeof S.q, "%.40s", q); S.livePending = 0; live(); } /* (development: SB_OPEN="search:dune") */
+void search_dev_query(const char *q) { snprintf(S.q, sizeof S.q, "%.88s", q); S.livePending = 0; live(); } /* (development: SB_OPEN="search:dune") */
 Screen searchScreen = { enter, leave, key, tick, draw, focused, NULL, text_in };
 /* "Play on TV" on the phone's page: the link plays at once, wherever the app is (only links sent after the page's
    server started on this run; one a second at most is looked at) */
