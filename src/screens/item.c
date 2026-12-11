@@ -74,6 +74,10 @@ static void enter(void) {
 }
 static void leave(void) { I.hold.down = 0; }
 
+/* the pointer (ui/hit.h) */
+static void pt_btn(int i, int b) { I.zone = 0; I.btn = i; }
+static void pt_season(int i, int b) { I.zone = 1; if (i != I.season) episodes(i); }
+static void pt_ep(int i, int b) { I.zone = 2; I.ep = i; }
 static int buttons(int *ids) {
   int n = 0; AioItem *t = target(); ids[n++] = B_PLAY;
   if (t && resume_ms(t) > 0) ids[n++] = B_RESTART;
@@ -172,7 +176,7 @@ static void draw(void) {
     else ic = I.it.favorite ? IC_HEART : IC_HEART_O;
     float bw = button(bx, y, 88, ic, ids[i] == B_FAV ? NULL : lab, st, I.btnF[i]);
     if (f && I.hold.down && holds()) { float p = hold_progress(&I.hold); gfx_rrect(bx + 20, y + 88 + 12, (bw - 40) * p, 4, 2, C_WHITE); }
-    bx += bw + 24; }
+    hit_add(bx, y, bw, 88, pt_btn, i, 0); bx += bw + 24; }
   y += 88 + 22;
   if (t && rm > 0 && t->runtime_ticks > 0) { bar(x, y + 12, 220, 6, (float)(rm * AIO_TICKS_PER_MS) / t->runtime_ticks, RGBA(255, 255, 255, 51), C_WHITE);
     char left[48]; fmt_left(left, sizeof left, t->runtime_ticks - rm * AIO_TICKS_PER_MS);
@@ -185,13 +189,13 @@ static void draw(void) {
       float pw = text_width(nm, 24, 1) + 56; int f = I.zone == 1 && I.season == i; anim_fade(&I.seasonF[i], f, 16);
       gfx_push_xform(sx + pw / 2, sy + 28, 1 + 0.06f * I.seasonF[i], 0, 0); ring(sx, sy, pw, 56, 28, I.seasonF[i]);
       if (i == I.season) gfx_rrect(sx, sy, pw, 56, 28, RGBA(255, 255, 255, 38));
-      tdraw(nm, sx + 28, sy + 12, 24, 32, 1, i == I.season ? C_WHITE : C_MUTED_HI); gfx_pop_xform(); sx += pw + 8; }
+      tdraw(nm, sx + 28, sy + 12, 24, 32, 1, i == I.season ? C_WHITE : C_MUTED_HI); gfx_pop_xform(); hit_add(sx, sy, pw, 56, pt_season, i, 0); sx += pw + 8; }
     float ey = I.seasons.count > 1 ? 752 : 680, step = 432;
     if (I.epsLoading && !I.eps.count) spinner(x + 40, ey + 100, 22, C_WHITE);
     float want = I.ep > 0 ? (I.ep - 1) * step : 0; anim_to(&I.esx, want, 12);
     gfx_push_clip(0, ey - 40, UI_W, UI_H - ey + 40);
     for (int i = 0; i < I.eps.count; i++) { float ex = x + i * step - I.esx; if (ex < -step || ex > UI_W) continue;
-      int f = I.zone == 2 && I.ep == i; anim_fade(&I.epF[i], f, 14); ep_card(i, ex, ey, I.epF[i]); }
+      int f = I.zone == 2 && I.ep == i; anim_fade(&I.epF[i], f, 14); ep_card(i, ex, ey, I.epF[i]); hit_add(ex, ey, 400, 225, pt_ep, i, 0); }
     gfx_pop_clip();
   }
   overlays_draw();

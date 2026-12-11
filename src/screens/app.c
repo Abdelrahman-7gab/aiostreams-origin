@@ -235,10 +235,14 @@ int osk_key(Osk *k, int key, char *buf, size_t cap) {
   else return 0;
   return 1;
 }
+static Osk *pointedOsk;
+static void osk_point(int r, int c) { if (pointedOsk) { pointedOsk->r = r; pointedOsk->c = c; pointedOsk->pointed = 1; } }
 void osk_draw(Osk *k, float x, float y, int focused, const char *done) {
   float tx = x + key_x(k->r, k->c), ty = y + k->r * (KH + KG), tw = key_w(k->r, k->c);
   if (!k->shown) { k->fx = tx; k->fy = ty; k->fw = tw; k->shown = 1; }
-  anim_to(&k->fx, tx, 22); anim_to(&k->fy, ty, 22); anim_to(&k->fw, tw, 22);
+  anim_to(&k->fx, tx, 60); anim_to(&k->fy, ty, 60); anim_to(&k->fw, tw, 60); /* (~100 ms: a press answers at once) */
+  pointedOsk = k;
+  for (int r = 0; r < 6; r++) for (int c = 0; c < ncols(r); c++) hit_add(x + key_x(r, c) - KG / 2, y + r * (KH + KG) - KG / 2, key_w(r, c) + KG, KH + KG, osk_point, r, c);
   if (focused) gfx_rrect(k->fx, k->fy, k->fw, KH, 12, C_WHITE);
   for (int r = 0; r < 6; r++) for (int c = 0; c < ncols(r); c++) {
     float kx = x + key_x(r, c), ky = y + r * (KH + KG), kw = key_w(r, c); int f = focused && r == k->r && c == k->c;

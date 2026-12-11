@@ -106,6 +106,10 @@ static void activate(int held) {
   if (H.rows[H.fr].cw) play_item(it, resume_ms(it), held, 0); /* Continue: play (FEATURES.md Home Remote) */
   else item_open(it);
 }
+/* the pointer (ui/hit.h) */
+static void pt_nav(int i, int b) { if (!H.confirm) H.nav = i; }
+static void pt_card(int ri, int i) { if (H.confirm) return; H.nav = -1; H.fr = ri; H.rows[ri].focus = i; H.focusAt = ui_time(); page_more(&H.rows[ri], ri); }
+static void pt_confirm(int i, int b) { H.confirmBtn = i; }
 static const char *TABS[5] = { "Home", "Search", "Discover", "Favourites", "Settings" };
 static const int TAB_IC[5] = { IC_HOME, IC_SEARCH, IC_COMPASS, IC_HEART, IC_GEAR };
 
@@ -182,7 +186,7 @@ static void nav(void) {
     if (i == 0) gfx_rrect(px, y + 8, pw, 56, 28, RGBA(255, 255, 255, 38));
     uint32_t c = i == 0 || H.navF[i] > 0.5f ? C_WHITE : C_MUTED_HI;
     icon(TAB_IC[i], px + 28, y + 22, 28, c); tdraw(TABS[i], px + 68, y + 20, 24, 32, 1, c);
-    gfx_pop_xform(); px += pw + 4; }
+    gfx_pop_xform(); hit_add(px, y + 8, pw, 56, pt_nav, i, 0); px += pw + 4; }
   time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm); char clk[16]; strftime(clk, sizeof clk, "%H:%M", &tm);
   float ax = UI_W - SAFE_X - 64; tdraw(clk, ax - 24 - text_width(clk, 24, 1), y + 20, 24, 32, 1, C_MUTED_HI);
   gfx_rrect(ax, y + 4, 64, 64, 32, RGB(54, 54, 54)); char in[8] = { S.user_name[0] ? S.user_name[0] : '?', 0 }; if (in[0] >= 'a' && in[0] <= 'z') in[0] -= 32;
@@ -227,7 +231,7 @@ static void rows(void) {
       float want = r->focus > 0 ? (r->focus - 1) * step : 0; anim_to(&r->sx, want, 12);
       int first = (int)(r->sx / step) - 1, last = first + (int)(UI_W / step) + 3; if (first < 0) first = 0; if (last > r->l.count) last = r->l.count;
       for (int i = first; i < last; i++) { int f = ri == H.fr && H.nav < 0 && i == r->focus && !H.confirm; if (i < r->zcap) anim_fade(&r->zf[i], f, 14);
-        card(r, i, SAFE_X + i * step - r->sx, cy, i < r->zcap ? r->zf[i] : f); }
+        card(r, i, SAFE_X + i * step - r->sx, cy, i < r->zcap ? r->zf[i] : f); hit_add(SAFE_X + i * step - r->sx, cy, cw, r->cw ? 225 : 348, pt_card, ri, i); }
       if (r->paging) spinner(SAFE_X + r->l.count * step - r->sx + 40, cy + 100, 18, C_WHITE);
     }
     y += rh;
@@ -241,7 +245,7 @@ static void confirm(void) {
   tdraw_c("Exit AIOStreams?", UI_W / 2, y + 64, 48, 56, 1, C_WHITE);
   tdraw_c("You can come back to where you were.", UI_W / 2, y + 132, 26, 38, 0, C_MUTED);
   const char *lab[2] = { "Exit", "Cancel" }; float bw = button_w(72, -1, lab[0]) + 24 + button_w(72, -1, lab[1]), bx = UI_W / 2 - bw / 2;
-  for (int i = 0; i < 2; i++) { anim_fade(&H.confirmF[i], H.confirmBtn == i, 16); bx += button(bx, y + 216, 72, -1, lab[i], i == 0 ? BTN_WHITE : BTN_OUTLINE, H.confirmF[i]) + 24; }
+  for (int i = 0; i < 2; i++) { anim_fade(&H.confirmF[i], H.confirmBtn == i, 16); float w = button(bx, y + 216, 72, -1, lab[i], i == 0 ? BTN_WHITE : BTN_OUTLINE, H.confirmF[i]); hit_add(bx, y + 216, w, 72, pt_confirm, i, 0); bx += w + 24; }
 }
 static void draw(void) {
   gfx_rect(0, 0, UI_W, UI_H, C_BG);

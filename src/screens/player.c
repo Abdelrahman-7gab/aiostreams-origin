@@ -216,6 +216,10 @@ static void key(int k) {
 }
 
 /* ---------- drawing ---------- */
+/* the pointer (ui/hit.h): a click anywhere is OK; the dialogs' and the card's buttons focus when pointed at */
+static void pt_none(int a, int b) {}
+static void pt_dlg(int i, int b) { if (P.still) P.stillBtn = i; else if (P.err) P.errBtn = i; }
+static void pt_card(int i, int b) { P.cardBtn = i; }
 static void dialog(const char *title, const char *sub, const char **lab, int nb, int focus) {
   gfx_rect(0, 0, UI_W, UI_H, RGBA(0, 0, 0, 191));
   float w = 900, h = 340, x = (UI_W - w) / 2, y = (UI_H - h) / 2;
@@ -223,7 +227,7 @@ static void dialog(const char *title, const char *sub, const char **lab, int nb,
   tdraw_c(title, UI_W / 2, y + 60, 48, 56, 1, C_WHITE); if (sub) { char s[160]; snprintf(s, sizeof s, "%s", sub); text_draw_fit(s, x + 60, y + 132, 24, 0, C_MUTED, w - 120); }
   float bw = 0; for (int i = 0; i < nb; i++) bw += button_w(72, -1, lab[i]) + (i ? 24 : 0);
   float bx = UI_W / 2 - bw / 2;
-  for (int i = 0; i < nb; i++) { anim_fade(&P.dlgF[i], focus == i, 16); bx += button(bx, y + 220, 72, -1, lab[i], i == 0 ? BTN_WHITE : BTN_OUTLINE, P.dlgF[i]) + 24; }
+  for (int i = 0; i < nb; i++) { anim_fade(&P.dlgF[i], focus == i, 16); float w = button(bx, y + 220, 72, -1, lab[i], i == 0 ? BTN_WHITE : BTN_OUTLINE, P.dlgF[i]); hit_add(bx, y + 220, w, 72, pt_dlg, i, 0); bx += w + 24; }
 }
 static void title_of(const AioItem *it, char *t, size_t tn, char *sub, size_t sn) {
   char c[24]; int ep = it->type && !strcmp(it->type, "Episode");
@@ -288,15 +292,16 @@ static void next_card(void) {
     gfx_rrect(px, by, bw, 88, 44, C_WHITE);
     arc_ring(px + 10 + 36, by + 44, 30, (float)(P.countLeft / COUNTDOWN_S), RGBA(0, 0, 0, 31), C_BLACK);
     snprintf(b, sizeof b, "%d", (int)ceil(P.countLeft)); tdraw_c(b, px + 46, by + 26, 26, 36, 1, C_BLACK);
-    tdraw(lab, px + 98, by + 26, 28, 36, 1, C_BLACK); gfx_pop_xform(); px += bw + 20; }
-  else px += button(px, by, 88, IC_PLAY, "Play now", BTN_WHITE, P.cardF[0]) + 20;
-  button(px, by + 8, 72, -1, "Watch credits", BTN_OUTLINE, P.cardF[1]);
+    tdraw(lab, px + 98, by + 26, 28, 36, 1, C_BLACK); gfx_pop_xform(); hit_add(px, by, bw, 88, pt_card, 0, 0); px += bw + 20; }
+  else { float bw = button(px, by, 88, IC_PLAY, "Play now", BTN_WHITE, P.cardF[0]); hit_add(px, by, bw, 88, pt_card, 0, 0); px += bw + 20; }
+  if (P.card) hit_add(px, by + 8, button(px, by + 8, 72, -1, "Watch credits", BTN_OUTLINE, P.cardF[1]), 72, pt_card, 1, 0); else button(px, by + 8, 72, -1, "Watch credits", BTN_OUTLINE, P.cardF[1]);
   gfx_pop_opacity();
 }
 static void draw(void) {
   tick();
   if (screen_top() != &playerScreen) return; /* (tick left the player) */
   VidState s = video_state(); double t = P.started ? video_time() : P.startPos, d = video_duration();
+  hit_add(0, 0, UI_W, UI_H, pt_none, 0, 0);
   if (!video_live() || s == VID_IDLE) gfx_rect(0, 0, UI_W, UI_H, C_BLACK); /* nothing on the video plane yet */
   int busy = !P.err && (!P.started || s == VID_BUFFERING || s == VID_LOADING || video_settling());
   int want = !P.card && !P.still && !P.err && (ui_time() < P.ovUntil || s == VID_PAUSED || !P.started);

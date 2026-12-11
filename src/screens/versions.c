@@ -59,6 +59,7 @@ void play_item(const AioItem *it, long long startMs, int held, int list) {
 }
 static void leave(void) { V.gen++; } /* (replaced by the player or popped: answers still on the way are dropped) */
 
+static void pt_row(int i, int b) { V.focus = i; }
 static void key(int k) {
   if (k == K_BACK) { screen_pop(); return; }
   if (V.state == 3 && k == K_OK) { find(); return; }
@@ -144,7 +145,7 @@ static void draw(void) {
     anim_to(&V.sy, want, 12);
     gfx_push_clip(mx - 30, top - 20, mw + 60, viewH + 40);
     for (int i = 0; i < V.st.count; i++) { float ry = top + i * (rh + gap) - V.sy; if (ry > UI_H || ry + rh < 0) continue;
-      anim_fade(&V.f[i], i == V.focus, 16); row(i, mx, ry, mw, rh, V.f[i]); }
+      anim_fade(&V.f[i], i == V.focus, 16); row(i, mx, ry, mw, rh, V.f[i]); hit_add(mx, ry, mw, rh, pt_row, i, 0); }
     gfx_pop_clip();
   }
   overlays_draw();

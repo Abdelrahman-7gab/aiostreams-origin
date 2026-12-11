@@ -9,6 +9,7 @@ static int focus; static float f[2], knob;
 static void logout_work(void *ud) { aio_sign_out(ud); }
 static void logout_done(void *ud) { memset(ud, 0, sizeof(AioSession)); free(ud); }
 void settings_open(void) { focus = 0; screen_push(&settingsScreen); }
+static void pt_row(int i, int b) { focus = i; }
 static void key(int k) {
   if (k == K_BACK) screen_pop();
   else if (k == K_UP) focus = 0; else if (k == K_DOWN) focus = 1;
@@ -35,7 +36,7 @@ static void draw(void) {
       anim_fade(&knob, SET.autoplay_first, 14); float sx = x + w - 36 - 96, sy = y + (h - 52) / 2;
       gfx_rrect(sx, sy, 96, 52, 26, col_mix(RGBA(255, 255, 255, 51), C_WHITE, knob)); gfx_rrect(sx + 6 + 44 * knob, sy + 6, 40, 40, 20, col_mix(C_WHITE, C_BLACK, knob)); }
     else tdraw("Sign out", x + 36, y + 29, 30, 38, 1, C_RED);
-    gfx_pop_xform();
+    gfx_pop_xform(); hit_add(x, y, w, h, pt_row, i, 0);
     y += h + (i ? 0 : 76);
     if (!i) tdraw("ACCOUNT", x, y - 48, 20, 28, 1, C_MUTED); }
   overlays_draw();

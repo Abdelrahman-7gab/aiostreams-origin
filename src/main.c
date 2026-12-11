@@ -3,7 +3,11 @@
    Window and GL setup adapted from stremio-origin/webos, GPL-3.0: src/main.c
    Development: AIO_SHOT=file.ppm writes the AIO_SHOT_FRAME-th drawn frame (default 30); AIO_QUIT_AFTER=seconds;
    AIO_KEYS="1.5 down ok 2 hold shot:/tmp/a.ppm type:abc back" plays remote keys (numbers wait that many seconds,
-   hold = OK held 0.7 s, shot: writes the next frame, type: sends text) to walk the screens unattended. */
+   hold = OK held 0.7 s, shot: writes the next frame, type: sends text, ptr:x,y moves the pointer (layout units),
+   click clicks it, wheel:n scrolls) to walk the screens unattended.
+   The Magic Remote's pointer (ported from stremio-origin/webos, GPL-3.0: src/core/app.c app_pointer_*): pointing at
+   something focuses it (ui/hit.h), a click is OK on it, the wheel is Up/Down; an arrow puts the pointer away (the
+   TV's own pointer too) and moves focus on from what was pointed at, as the TV's own apps do. */
 #include "platform/plat.h"
 #include "core/keys.h"
 #include "core/net.h"
@@ -12,10 +16,12 @@
 #include "ui/text.h"
 #include "ui/img.h"
 #include "ui/screen.h"
+#include "ui/hit.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <locale.h>
+#include <math.h>
 
 const char *app_launch_params; /* webOS hands a native app its launch parameters as JSON in argv[1] */
 extern const Screen splashScreen; /* screens/splash.c */
@@ -23,6 +29,52 @@ extern const Screen splashScreen; /* screens/splash.c */
 static const char *script, *shotNow; static double scriptAt, holdUntil; static char shotBuf[512];
 static void key_to_top(int k, int up) { const Screen *t = screen_top(); if (!t) return;
   if (!up && k == K_EXIT) screen_quit(); else if (!up && t->key) t->key(k); else if (up && t->keyup) t->keyup(k); screen_redraw(); }
+
+/* ---- the pointer ---- */
+#define PTR_DEDUPE 0.15    /* a click and the OK key of the same press: one press */
+#define PTR_ARROW_WIN 0.35 /* the tremble of the hand pressing an arrow is not a movement */
+#define PTR_ARROW_DIST 32
+#define PTR_SETTLE 0.15    /* what was pointed at is still sliding (a row gliding): wait before focusing anew */
+static struct { int on, hidden, dirty, down, eatOk, hasHv; float x, y, ax, ay, hx, hy; double arrowAt, clickAt, okKeyAt, movedAt; Hit hv; } PTR;
+static void ptr_show(void) { if (PTR.hidden) { PTR.hidden = 0; plat_pointer_visible(1); } if (!PTR.on) { PTR.on = 1; PTR.hasHv = 0; } }
+static void ptr_put_away(void) { PTR.on = 0; PTR.hasHv = 0; if (!PTR.hidden) { PTR.hidden = 1; plat_pointer_visible(0); } }
+static void ptr_move(float x, float y) {
+  if (x == PTR.x && y == PTR.y) return; PTR.x = x; PTR.y = y;
+  if (ui_time() - PTR.arrowAt < PTR_ARROW_WIN && (x - PTR.ax) * (x - PTR.ax) + (y - PTR.ay) * (y - PTR.ay) < PTR_ARROW_DIST * PTR_ARROW_DIST) return;
+  ptr_show(); PTR.dirty = 1; screen_redraw();
+}
+static void ptr_button(int down) {
+  double now = ui_time();
+  if (down) { ptr_show();
+    if (PTR.okKeyAt && now - PTR.okKeyAt < PTR_DEDUPE) return; /* the OK key of this press came first */
+    PTR.clickAt = now; const Hit *h = hit_at(PTR.x, PTR.y);
+    if (h) { if (!PTR.hasHv || !hit_same(h, &PTR.hv)) h->focus(h->a, h->b); PTR.hv = *h; PTR.hasHv = 1; }
+    else { PTR.hasHv = 0; return; } /* over nothing: nothing pressed (the player registers the whole screen: a click there is OK) */
+    PTR.down = 1; key_to_top(K_OK, 0); return; }
+  if (PTR.down) { PTR.down = 0; key_to_top(K_OK, 1); }
+}
+static void ptr_wheel(int dy) { if (dy) { int k = dy > 0 ? K_UP : K_DOWN; key_to_top(k, 0); key_to_top(k, 1); } }
+/* after a frame is drawn (its rectangles registered): focus what the pointer is on, once it rests on something still */
+static void ptr_frame(void) {
+  if (!PTR.on || !PTR.dirty || PTR.down) return; double now = ui_time();
+  if (PTR.hasHv) { const Hit *e = hit_find(&PTR.hv);
+    if (!e) PTR.hasHv = 0; else { float cx = e->x + e->w / 2, cy = e->y + e->h / 2; if (fabsf(cx - PTR.hx) > 3 || fabsf(cy - PTR.hy) > 3) PTR.movedAt = now; PTR.hx = cx; PTR.hy = cy; } }
+  const Hit *h = hit_at(PTR.x, PTR.y);
+  if (!h) { PTR.dirty = 0; return; }
+  if (PTR.hasHv && hit_same(h, &PTR.hv)) { PTR.dirty = 0; return; }
+  if (now - PTR.movedAt < PTR_SETTLE) { screen_redraw_after(40); return; }
+  PTR.dirty = 0; h->focus(h->a, h->b); PTR.hv = *h; PTR.hasHv = 1; PTR.hx = h->x + h->w / 2; PTR.hy = h->y + h->h / 2; PTR.movedAt = now; screen_redraw();
+}
+/* a remote key: the pointer's notices, arrows putting it away, OK of a press the click already took */
+static void key_in(int k, int up) {
+  double now = ui_time();
+  if (k == K_CURSOR_SHOW || k == K_CURSOR_HIDE) { if (!up) { if (k == K_CURSOR_SHOW) { PTR.hidden = 0; if (now - PTR.arrowAt >= PTR_ARROW_WIN) ptr_show(); else ptr_put_away(); } else { PTR.on = 0; PTR.hasHv = 0; PTR.hidden = 1; } } return; }
+  if (k == K_OK) {
+    if (!up) { if (PTR.eatOk || PTR.down || (PTR.clickAt && now - PTR.clickAt < PTR_DEDUPE)) { PTR.eatOk = 1; return; } PTR.okKeyAt = now; }
+    else if (PTR.eatOk) { PTR.eatOk = 0; return; } }
+  if (!up && k >= K_LEFT && k <= K_DOWN) { if (PTR.on || !PTR.hidden) ptr_put_away(); PTR.arrowAt = now; PTR.ax = PTR.x; PTR.ay = PTR.y; }
+  key_to_top(k, up);
+}
 static void script_step(void) {
   static const char *names[] = { "left", "right", "up", "down", "ok", "back", "play", "pause", "pp", "stop", "rew", "ff", "red", "green", "yellow", "blue", "chup", "chdown", "exit", "info" };
   static const int codes[] = { K_LEFT, K_RIGHT, K_UP, K_DOWN, K_OK, K_BACK, K_PLAY, K_PAUSE, K_PLAYPAUSE, K_STOP, K_REW, K_FF, K_RED, K_GREEN, K_YELLOW, K_BLUE, K_CH_UP, K_CH_DOWN, K_EXIT, K_INFO };
@@ -34,9 +86,12 @@ static void script_step(void) {
     if ((tok[0] >= '0' && tok[0] <= '9') || tok[0] == '.') { scriptAt = ui_time() + atof(tok); return; }
     if (!strncmp(tok, "shot:", 5)) { snprintf(shotBuf, sizeof shotBuf, "%s", tok + 5); shotNow = shotBuf; screen_redraw(); scriptAt = ui_time() + 0.1; return; }
     if (!strncmp(tok, "type:", 5)) { const Screen *t = screen_top(); if (t && t->text) t->text(tok + 5); screen_redraw(); continue; }
+    if (!strncmp(tok, "ptr:", 4)) { float x = 0, y = 0; sscanf(tok + 4, "%f,%f", &x, &y); PTR.arrowAt = 0; ptr_move(x, y); continue; }
+    if (!strcmp(tok, "click")) { ptr_button(1); ptr_button(0); continue; }
+    if (!strncmp(tok, "wheel:", 6)) { ptr_wheel(atoi(tok + 6)); continue; }
     if (!strcmp(tok, "hold")) { key_to_top(K_OK, 0); holdUntil = ui_time() + 0.7; return; }
     if (tok[0] == 'k' && tok[1] >= '0' && tok[1] <= '9' && !tok[2]) { key_to_top(K_0 + tok[1] - '0', 0); key_to_top(K_0 + tok[1] - '0', 1); continue; }
-    for (unsigned i = 0; i < sizeof names / sizeof *names; i++) if (!strcmp(tok, names[i])) { key_to_top(codes[i], 0); key_to_top(codes[i], 1); }
+    for (unsigned i = 0; i < sizeof names / sizeof *names; i++) if (!strcmp(tok, names[i])) { key_in(codes[i], 0); key_in(codes[i], 1); }
   }
 }
 
@@ -92,7 +147,13 @@ int main(int argc, char **argv) {
     while (have) {
       if (plat_lifecycle(&e) > 0) screen_redraw();
       if (e.type == SDL_QUIT) screen_quit();
-      else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) { int k = plat_map_key(&e.key); if (k) key_to_top(k, e.type == SDL_KEYUP); }
+      else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) { int k = plat_map_key(&e.key); if (k) key_in(k, e.type == SDL_KEYUP); }
+      else if (script && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL)) {} /* a scripted run: the real mouse stays out */
+      else if (e.type == SDL_MOUSEMOTION) { int ww, wh; SDL_GetWindowSize(win, &ww, &wh); if (ww > 0 && wh > 0) ptr_move(e.motion.x * (float)UI_W / ww, e.motion.y * (float)UI_H / wh); }
+      else if ((e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) && e.button.button == SDL_BUTTON_LEFT) {
+        int ww, wh; SDL_GetWindowSize(win, &ww, &wh); if (ww > 0 && wh > 0) { PTR.x = e.button.x * (float)UI_W / ww; PTR.y = e.button.y * (float)UI_H / wh; }
+        ptr_button(e.type == SDL_MOUSEBUTTONDOWN); }
+      else if (e.type == SDL_MOUSEWHEEL) ptr_wheel(e.wheel.y);
       else if (e.type == SDL_TEXTINPUT) { const Screen *t = screen_top(); if (t && t->text) { t->text(e.text.text); screen_redraw(); } }
       else if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_EXPOSED)) {
         SDL_GL_GetDrawableSize(win, &dw, &dh); gfx_resize(dw, dh); video_set_surface(dw, dh); screen_redraw(); }
@@ -102,13 +163,19 @@ int main(int argc, char **argv) {
     if (quitAt > 0 && ui_time() > quitAt) screen_quit();
     if (plat_behind() || !screen_wants_frame()) continue;
     Uint32 t0 = SDL_GetTicks();
-    screen_frame_begin(); img_frame();
+    screen_frame_begin(); img_frame(); hit_begin();
     gfx_begin(0); /* transparent: the video plane under the window shows where a screen draws nothing */
     const Screen *t = screen_top(); if (t && t->draw) t->draw();
-    gfx_end();
+    gfx_end(); Uint32 tDraw = SDL_GetTicks() - t0;
     if (shot && ++frames == shotAt) fprintf(stderr, "[dev] screenshot %s: %s\n", shot, gfx_screenshot(shot) ? "written" : "failed");
     if (shotNow) { fprintf(stderr, "[dev] screenshot %s: %s\n", shotNow, gfx_screenshot(shotNow) ? "written" : "failed"); shotNow = NULL; }
     SDL_GL_SwapWindow(win);
+    ptr_frame();
+    { /* slow frames, at most a line every 2 s: how long, how much of it drawing (CPU + GL calls) and swapping (the GPU) */
+      static Uint32 logAt; static int slow, all, worst; Uint32 spent = SDL_GetTicks() - t0; all++;
+      if (spent > 20) { slow++; if ((int)spent > worst) worst = (int)spent; }
+      if (slow && SDL_GetTicks() - logAt > 2000) { fprintf(stderr, "[frame] %d of %d frames over 20 ms, worst %d ms; last %u ms (draw %u, swap %u)\n", slow, all, worst, spent, tDraw, spent - tDraw);
+        logAt = SDL_GetTicks(); slow = all = worst = 0; } }
 #ifndef AIO_MAC
     { Uint32 spent = SDL_GetTicks() - t0; if (spent < 16) SDL_Delay(16 - spent); } /* (no vsync: at most ~60 frames a second) */
 #else

@@ -7,6 +7,7 @@
 #include "core/keys.h"
 #include "core/net.h"
 #include "ui/gfx.h"
+#include "ui/hit.h"
 #include "ui/img.h"
 #include "ui/screen.h"
 #include "ui/text.h"
@@ -77,7 +78,7 @@ int  hold_fired(Hold *h);
 float hold_progress(const Hold *h);
 
 /* the on-screen keyboard (ported from stremio-origin_webos/src/ui/osk.c, GPL-3.0) */
-typedef struct { int r, c, shift; float fx, fy, fw; int shown; } Osk;
+typedef struct { int r, c, shift; float fx, fy, fw; int shown, pointed; } Osk; /* pointed: the pointer moved onto a key (the screen gives the keyboard focus) */
 #define OSK_W 792.0f
 #define OSK_H 376.0f
 int  osk_key(Osk *k, int key, char *buf, size_t cap); /* 1 handled, 2 Done pressed (or Back on empty), 0 not ours (Up from the top row) */

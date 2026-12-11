@@ -152,7 +152,12 @@ static void press(const char *b) {
   else if (!strcmp(b, "Change server")) go(ST_ADDR);
 }
 
+/* the pointer (ui/hit.h) */
+static void osk_sync(void) { if (G.osk.pointed) { G.osk.pointed = 0; if (!G.busy) G.oskFocus = 1; } }
+static void pt_btn(int i, int b) { G.oskFocus = 0; G.btn = i; }
+static void pt_user(int u, int b) { G.btn = -1; G.sel = u; }
 static void key(int k) {
+  osk_sync();
   const char *lab[4]; int nb = buttons(lab);
   if (G.busy && k != K_BACK) return;
   if (G.busy) { go(G.st == ST_QC || G.st == ST_PROFILES ? ST_ADDR : G.st); return; } /* Back while waiting: give up the step */
@@ -240,7 +245,7 @@ static void button_row(float cx, float y) {
   float w = 0; for (int i = 0; i < nb; i++) w += button_w(72, -1, lab[i]) + (i ? 24 : 0);
   float x = cx - w / 2;
   for (int i = 0; i < nb; i++) { int f = !G.oskFocus && G.btn == i && !G.busy; anim_fade(&G.btnF[i], f, 16);
-    x += button(x, y, 72, -1, lab[i], i == 0 && G.st == ST_QC ? BTN_SUBTLE : BTN_OUTLINE, G.btnF[i]) + 24; }
+    float bw = button(x, y, 72, -1, lab[i], i == 0 && G.st == ST_QC ? BTN_SUBTLE : BTN_OUTLINE, G.btnF[i]); hit_add(x, y, bw, 72, pt_btn, i, 0); x += bw + 24; }
 }
 static float card(float h) { float x = UI_W - SAFE_X - 880, y = 150; /* (the keyboard fits: 792 + 2 x 44) */
   gfx_shadow(x, y + 32, 880, h, 32, 80, RGBA(0, 0, 0, 204)); gfx_rrect(x, y, 880, h, 32, C_PAPER); gfx_rrect_outline(x, y, 880, h, 32, 2, C_LINE); return x; }
@@ -293,7 +298,7 @@ static void draw_users(void) {
   tdraw_c("Who is signing in?", cx, 214, 48, 56, 1, C_WHITE);
   int n = G.npub > 4 ? 4 : G.npub, first = G.sel >= 4 ? G.sel - 3 : 0; float d = 150, gap = 40, w = n * d + (n - 1) * gap;
   for (int i = 0; i < n; i++) { int u = first + i; anim_fade(&G.selF[i], G.btn < 0 && G.sel == u, 16);
-    avatar(G.pub[u].name, G.pub[u].avatar, cx - w / 2 + i * (d + gap), 330, d, G.selF[i]); }
+    avatar(G.pub[u].name, G.pub[u].avatar, cx - w / 2 + i * (d + gap), 330, d, G.selF[i]); hit_add(cx - w / 2 + i * (d + gap), 330, d, d + 80, pt_user, u, 0); }
   status_line(cx, 590); button_row(cx, 690);
 }
 static void draw_pass(void) {
@@ -314,7 +319,7 @@ static void draw_profiles(void) {
   tdraw_c("Who's watching?", UI_W / 2, 260, 64, 72, 1, C_WHITE);
   int n = G.nprof > 6 ? 6 : G.nprof, first = G.sel >= 6 ? G.sel - 5 : 0; float d = 200, gap = 56, w = n * d + (n - 1) * gap;
   for (int i = 0; i < n; i++) { int u = first + i; anim_fade(&G.selF[i], G.sel == u && !G.busy, 16);
-    avatar(G.prof[u].name, G.prof[u].avatar, UI_W / 2 - w / 2 + i * (d + gap), 420, d, G.selF[i]);
+    avatar(G.prof[u].name, G.prof[u].avatar, UI_W / 2 - w / 2 + i * (d + gap), 420, d, G.selF[i]); hit_add(UI_W / 2 - w / 2 + i * (d + gap), 420, d, d + 80, pt_user, u, 0);
     if (G.prof[u].needs[0]) tdraw_c(!strcmp(G.prof[u].needs, "pin") ? "PIN" : "Password", UI_W / 2 - w / 2 + i * (d + gap) + d / 2, 420 + d + 70, 20, 28, 0, C_MUTED); }
   status_line(UI_W / 2, 800);
 }
@@ -327,6 +332,7 @@ static void draw_secret(void) {
   osk_draw(&G.osk, x + 44, y + 64, G.oskFocus && !G.busy, "Continue");
 }
 static void draw(void) {
+  osk_sync();
   gfx_rrect_grad(0, 0, UI_W, UI_H, 0, RGB(22, 22, 22), C_BG, 1);
   if (G.st != ST_PROFILES) brand();
   switch (G.st) { case ST_ADDR: draw_addr(); break; case ST_QC: draw_qc(); break; case ST_USERS: draw_users(); break;

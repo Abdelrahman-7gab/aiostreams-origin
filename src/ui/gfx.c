@@ -161,6 +161,13 @@ void gfx_push_xform(float cx, float cy, float s, float dx, float dy) {
   xf[nxf + 1] = (Xf){ s * t.s, (cx - cx * s + dx) * t.s + t.ox, (cy - cy * s + dy) * t.s + t.oy }; nxf++;
 }
 void gfx_pop_xform(void) { if (nxf) nxf--; }
+void gfx_xform_rect(float *x, float *y, float *w, float *h) {
+  Xf t = xf[nxf]; *x = *x * t.s + t.ox; *y = *y * t.s + t.oy; *w *= t.s; *h *= t.s;
+  if (!nclip) return; /* the clip, back in layout units */
+  int *c = clip[nclip]; float cx0 = c[0] / kx, cy0 = c[1] / ky, cx1 = (c[0] + c[2]) / kx, cy1 = (c[1] + c[3]) / ky;
+  float x1 = *x + *w, y1 = *y + *h; if (*x < cx0) *x = cx0; if (*y < cy0) *y = cy0; if (x1 > cx1) x1 = cx1; if (y1 > cy1) y1 = cy1;
+  *w = x1 > *x ? x1 - *x : 0; *h = y1 > *y ? y1 - *y : 0;
+}
 
 int gfx_screenshot(const char *path) {
   unsigned char *p = malloc((size_t)sw * sh * 4); FILE *f = p ? fopen(path, "wb") : NULL; if (!f) { free(p); return 0; }

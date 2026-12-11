@@ -53,6 +53,8 @@ void gfx_push_opacity(float a);
 void gfx_pop_opacity(void);
 void gfx_push_xform(float cx, float cy, float s, float dx, float dy);
 void gfx_pop_xform(void);
+/* a box as it lands on screen: through the transform, cut by the clip (layout units; w/h 0 when clipped away) */
+void gfx_xform_rect(float *x, float *y, float *w, float *h);
 
 /* development: the last drawn frame as a PPM file (main.c: AIO_SHOT=path) */
 int gfx_screenshot(const char *path);

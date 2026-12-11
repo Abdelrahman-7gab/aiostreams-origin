@@ -20,7 +20,7 @@ void screen_replace(const Screen *s) { if (!depth) { screen_push(s); return; } l
 
 void screen_frame_begin(void) {
   Uint32 now = SDL_GetTicks(); float d = (now - lastFrame) / 1000.0f; lastFrame = now;
-  dt = d > 0.25f ? 1 / 60.0f : d > 0.05f ? 0.05f : d < 0.001f ? 0.001f : d; /* (after an idle spell, one ordinary step: no jump) */
+  dt = d > 0.25f ? 1 / 60.0f : d > 0.1f ? 0.1f : d < 0.001f ? 0.001f : d; /* (after an idle spell, one ordinary step: no jump; slow frames keep real time, so a glide never crawls) */
 }
 int screen_wants_frame(void) {
   if (dueAt && (Sint32)(SDL_GetTicks() - dueAt) >= 0) { dueAt = 0; dirty = 1; }
