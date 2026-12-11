@@ -611,7 +611,7 @@ void aio_item_free(AioItem *it)
                   &it->season_id, &it->overview, &it->official_rating, &it->premiere_date, &it->genres,
                   &it->tag_primary, &it->tag_thumb, &it->tag_logo, &it->tag_backdrop, &it->series_primary_tag,
                   &it->parent_backdrop_id, &it->parent_backdrop_tag, &it->parent_thumb_id, &it->parent_thumb_tag,
-                  &it->last_played};
+                  &it->last_played, &it->imdb, &it->tmdb};
     for (size_t i = 0; i < sizeof f / sizeof *f; i++) free(*f[i]);
     memset(it, 0, sizeof *it);
 }
@@ -679,6 +679,9 @@ static void parse_item(const cJSON *o, AioItem *it)
     it->favorite = jbool(ud, "IsFavorite", 0);
     it->last_played = sdup(jstr(ud, "LastPlayedDate"));
     it->user_rating = (int)jnum(ud, "Rating", -1);
+    const cJSON *pid = cJSON_GetObjectItemCaseSensitive(o, "ProviderIds");
+    it->imdb = sdup(jstr(pid, "Imdb"));
+    it->tmdb = sdup(jstr(pid, "Tmdb"));
     const cJSON *ext = cJSON_GetObjectItemCaseSensitive(o, "aiostreams");
     it->genre_required = jbool(ext, "genreRequired", 0);
     const char *show = jstr(ext, "showWatchedAt"); /* queries.ts watchedAt() */

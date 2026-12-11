@@ -1,6 +1,7 @@
 #include "platform/plat.h"
 #include "core/net.h"
 #include "core/aio_net.h"
+#include "core/aioaddon.h"
 #include "core/update.h"
 #include "cJSON.h"
 #include <stdio.h>
@@ -150,7 +151,7 @@ static struct curl_slist *ts_pin(CURL *c, const char *url) { /* (the list is fre
 }
 static void log_fail(CURLcode rc, const char *url) { /* why a request failed, when it is a name that wasn't found (it said "no answer") */
   if (rc != CURLE_COULDNT_RESOLVE_HOST) return; char host[256]; int port; if (!url_host(url, host, sizeof host, &port)) return;
-  fprintf(stderr, "[net] couldn't look up %s\n", ts_name(host) ? "a .ts.net address" : host); }
+  fprintf(stderr, "[net] couldn't look up %s\n", ts_name(host) ? "a .ts.net address" : "an address (never named: it may be the AIOStreams server)"); }
 /* each thread keeps one handle for its requests (the API workers' and the pictures' alike): the connection to a host
    stays open between them, with the DNS and TLS-session caches: no DNS, TCP and TLS handshake, and no certificate list
    read again, per request (on the TV's CPU a handshake is a tenth of a second) */
@@ -178,7 +179,14 @@ static CURL *thread_handle(int *keep) {
 #endif
   f_easy_setopt(c, CURLOPT_TCP_KEEPALIVE, 1L); f_easy_setopt(c, CURLOPT_DNS_CACHE_TIMEOUT, 300L); f_easy_setopt(c, CURLOPT_MAXCONNECTS, 6L); if (shareH) f_easy_setopt(c, CURLOPT_SHARE, shareH); return c; }
 static void thread_handle_done(CURL *c, int keep) { if (!keep) { f_easy_cleanup(c); return; } f_easy_setopt(c, CURLOPT_HTTPHEADER, (struct curl_slist *)NULL); f_easy_setopt(c, CURLOPT_RESOLVE, (struct curl_slist *)NULL); f_easy_setopt(c, CURLOPT_POSTFIELDS, (char *)NULL); } /* (the lists and the body it pointed at go with the request) */
+int mock_match(const char *url); NetResp mock_request(const char *method, const char *url, const char *body, size_t body_len); /* core/mock.c: AIO_MOCK=1 */
+/* answers that never leave the TV: the built-in AIOStreams addon (aio://, core/aioaddon.c) and, in development, the mock server */
+static int local_answer(const char *method, const char *url, const char *body, size_t blen, int *status, unsigned char **out, size_t *len) {
+  if (!strncmp(url, "aio:", 4)) { char *b = NULL; *len = 0; *status = aioaddon_serve(url, &b, len); *out = (unsigned char *)b; return 1; }
+  if (mock_match(url)) { NetResp m = mock_request(method, url, body, blen); *status = m.status; *out = (unsigned char *)m.body; *len = m.len; free(m.final_url); return 1; }
+  return 0; }
 static void perform(Req *r) {
+  if (local_answer(r->method ? r->method : r->post ? "POST" : "GET", r->url, r->post, r->postLen ? r->postLen : r->post ? strlen(r->post) : 0, &r->status, &r->body, &r->len)) return;
   int keep; CURL *c = thread_handle(&keep); if (!c) { r->status = 0; return; }
   struct curl_slist *hs = NULL;
   f_easy_setopt(c, CURLOPT_URL, r->url); f_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_data); f_easy_setopt(c, CURLOPT_WRITEDATA, r); struct curl_slist *pin = ts_pin(c, r->url);
@@ -286,7 +294,7 @@ int net_init(const char *ca) {
   return 1;
 }
 static void push_req(Req *r) { /* under mu */
-  if (r->timeoutMs > 20000) { if (slowTail) slowTail->next = r; else slowQ = r; slowTail = r; pthread_cond_signal(&slowCv); }
+  if (r->timeoutMs > 20000 || (!strncmp(r->url, "aio:", 4) && (strstr(r->url, "/stream/") || strstr(r->url, "/subtitles/")))) { /* (the AIOStreams addon runs its own addons for these: tens of seconds) */ if (slowTail) slowTail->next = r; else slowQ = r; slowTail = r; pthread_cond_signal(&slowCv); }
   else { if (queueTail) queueTail->next = r; else queue = r; queueTail = r; pthread_cond_signal(&cv); }
 }
 /* one that is waited on as the user types (search suggestions): ahead of everything queued */
@@ -371,6 +379,7 @@ unsigned char *net_fetch_sync(const char *url, size_t *len, int *status, int tim
 static long fetchN, fetchNew; /* fetches, and the new connections they made (the rest reused one) */
 void net_fetch_stats(long *n, long *fresh) { *n = __atomic_load_n(&fetchN, __ATOMIC_RELAXED); *fresh = __atomic_load_n(&fetchNew, __ATOMIC_RELAXED); }
 unsigned char *net_fetch_sync_hdr(const char *url, const char *hdr, size_t *len, int *status, int timeoutMs) {
+  { unsigned char *b = NULL; if (local_answer("GET", url, NULL, 0, status, &b, len)) { if (*status != 200 && *status != 206) { free(b); *len = 0; return NULL; } return b; } }
   Req r; memset(&r, 0, sizeof r); r.url = (char *)url;
   int keep; CURL *c = thread_handle(&keep); if (!c) { *status = 0; *len = 0; return NULL; }
   struct curl_slist *hs = hdr ? f_slist_append(NULL, hdr) : NULL; if (hs) f_easy_setopt(c, CURLOPT_HTTPHEADER, hs);
@@ -407,6 +416,7 @@ int net_post_sync(const char *url, const char *const *headers, const void *body,
 /* ---- the AIOStreams client's call (core/aio_net.h): blocking, on the calling worker's own kept handle ---------- */
 NetResp net_request(const char *method, const char *url, const char *const *headers, const char *body, size_t body_len) {
   NetResp out = { 0, NULL, 0, NULL };
+  if (url && mock_match(url)) return mock_request(method, url, body, body_len);
   if ((!f_easy_init && !resolve()) || !url) return out;
   int keep; CURL *c = thread_handle(&keep); if (!c) return out;
   Req r; memset(&r, 0, sizeof r); struct curl_slist *hs = NULL;

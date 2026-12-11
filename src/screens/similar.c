@@ -78,7 +78,7 @@ static void on_meta(cJSON *m, void *ud) {
   const char *g = gs && cJSON_GetArraySize(gs) && cJSON_IsString(cJSON_GetArrayItem(gs, 0)) ? cJSON_GetArrayItem(gs, 0)->valuestring : "";
   for (const char *q = g; *q; q++) if ((unsigned char)*q >= 0x80) { g = ""; break; } /* a translated name: the top titles instead */
   char u[512], ge[128] = ""; if (*g) { const char *s = g; char *d = ge; while (*s && d < ge + 120) { if ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || *s == '-') *d++ = *s; else { snprintf(d, 4, "%%%02X", (unsigned char)*s); d += 3; } s++; } *d = 0; }
-  if (ge[0]) snprintf(u, sizeof u, CINEMETA "/catalog/%s/top/genre=%s.json", G.p.it.type, ge); else snprintf(u, sizeof u, CINEMETA "/catalog/%s/top.json", G.p.it.type);
+  { char v[SB_ID * 3]; addon_urlenc(G.p.it.id, v, sizeof v); snprintf(u, sizeof u, "aio://a/catalog/%s/similar/%s.json", G.p.it.type, v); (void)ge; } /* the AIOStreams server's own similar titles (core/aioaddon.c) */
   sb_catalog_url(u, G.p.it.type, 31, on_cat, (void *)(uintptr_t)G.gen);
 }
 static void sim_start(void) { itemlist_clear(&simG); itemlist_clear(&simC); simGot = catGot = 0; if (SB_TASTE_MORE && sb_is_imdb(G.p.it.id)) { if (!strcmp(G.p.it.type, "movie")) { char key[24]; const char *cn; coll_of(G.p.it.type, G.p.it.id, key, sizeof key, &cn); } taste_similar(G.p.it.type, G.p.it.id, on_sim, (void *)(uintptr_t)G.gen); } }
