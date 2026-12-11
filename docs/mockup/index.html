@@ -26,9 +26,6 @@
   --fg-strong: #ffffff;
   --muted: rgba(255,255,255,.4);    /* --muted (dark) */
   --muted-hi: rgba(255,255,255,.6); /* --muted-highlight (dark) */
-  --brand-500: #6152df;
-  --brand-400: #9f92ff;     /* --ring on html.dark */
-  --brand-300: #c7c2ff;     /* --brand */
   --green-500: #258c60;
   --green-200: #7bd0a7;
   --amber-300: #fcd34d;
@@ -47,7 +44,8 @@
   --safe-y: 54px;  /* 5% of 1080 */
   --r-card: 12px;  /* rounded-lg at TV scale */
   --r-row: 18px;   /* rounded-xl at TV scale */
-  --ring: 0 0 0 4px var(--bg), 0 0 0 9px var(--brand-400), 0 16px 40px rgba(0,0,0,.6);
+  --ring: 0 0 0 4px var(--bg), 0 0 0 9px #fff, 0 16px 40px rgba(0,0,0,.6);  /* white focus ring */
+  --accent: #fff;  /* progress, seek, ticks: white on black */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -89,10 +87,10 @@ figcaption b { color: #fff; font-weight: 600; }
 /* ---------- top nav ---------- */
 .nav { position: absolute; top: var(--safe-y); left: var(--safe-x); right: var(--safe-x); height: 72px; display: flex; align-items: center; gap: 24px; z-index: 5; }
 .brand { display: flex; align-items: center; gap: 16px; font: var(--t-title); color: #fff; margin-right: 32px; }
-.mark { width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, var(--brand-400), var(--brand-500)); }
+.mark { width: 52px; height: 52px; fill: #fff; flex: none; }
 .tabs { display: flex; gap: 4px; padding: 8px; border-radius: 999px; background: rgba(11,11,11,.8); border: 2px solid var(--line); }
 .tabs .pill .ico { font-size: 28px; margin-right: 12px; }
-.avatar { margin-left: auto; width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #8a572e, #d18547); display: flex; align-items: center; justify-content: center; font: var(--t-title); color: #fff; }
+.avatar { margin-left: auto; width: 64px; height: 64px; border-radius: 50%; background: #363636; display: flex; align-items: center; justify-content: center; font: var(--t-title); color: #fff; }
 .clock { font: var(--t-label); color: var(--muted-hi); margin-left: auto; margin-right: 24px; }
 .clock + .avatar { margin-left: 0; }
 
@@ -120,14 +118,16 @@ figcaption b { color: #fff; font-weight: 600; }
 .card.focus .s { transform: translateY(14px); }
 .card:not(.focus) { opacity: .85; }
 .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: rgba(0,0,0,.6); }
-.progress i { display: block; height: 100%; background: var(--brand-500); }
-.badge-count { position: absolute; top: 12px; right: 12px; height: 36px; min-width: 36px; padding: 0 12px; border-radius: 999px; background: var(--brand-500); color: #fff; font: 600 20px/36px 'Inter', sans-serif; text-align: center; }
-.watched { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: var(--brand-500); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.progress i { display: block; height: 100%; background: var(--accent); }
+.badge-count { position: absolute; top: 12px; right: 12px; height: 36px; min-width: 36px; padding: 0 12px; border-radius: 999px; background: #fff; color: #000; font: 600 20px/36px 'Inter', sans-serif; text-align: center; }
+.watched { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; font-size: 26px; }
 .art-title { position: absolute; left: 20px; right: 20px; bottom: 24px; font: 600 26px/30px 'Inter', sans-serif; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
+  <!-- AIOStreams logo, "Logo White (No BG).svg" from Viren070/AIOStreams branding/ (AGPL-3.0), paths unmodified, viewBox cropped to the mark. -->
+  <symbol id="logo" viewBox="330 330 420 420"><ellipse cx="644.89" cy="644.5" rx="97.36" ry="99"/><path d="M508.34,338.5h3.14c65.24,0,106.01,70.62,73.39,127.12l-160.44,277.88h0c-66.63,0-108.27-72.13-74.96-129.83l158.87-275.17Z"/></symbol>
   <!-- Simple single-path glyphs; the C build ships these as an icon atlas. -->
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></symbol>
@@ -158,19 +158,32 @@ figcaption b { color: #fff; font-weight: 600; }
 <div class="page">
 <header>
   <h1>AIOStreams for LG webOS - native client, UI mockup</h1>
-  <p>Each frame is a 1920x1080 TV screen scaled to fit. Purple ring + 1.06-1.08 scale marks the focused element (what the remote's OK button acts on). Safe area: 96px / 54px (5%). Artwork is placeholder (picsum.photos / gradients); titles are invented.</p>
+  <p>Each frame is a 1920x1080 TV screen scaled to fit. White ring + 1.06-1.08 scale marks the focused element (what the remote's OK button acts on). Safe area: 96px / 54px (5%). Artwork is placeholder (picsum.photos / gradients); titles are invented.</p>
 </header>
+
+<!-- ======================================================= 0. SPLASH -->
+<figure>
+<div class="frame"><div class="screen" style="background:#000">
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+    <svg style="width:220px;height:220px;fill:#fff"><use href="#logo"/></svg>
+    <div style="font:var(--t-display);color:#fff;letter-spacing:-.02em;margin-top:48px">AIOStreams</div>
+    <div style="font:var(--t-body);color:var(--muted-hi);margin-top:12px">Unofficial client for LG webOS</div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:var(--safe-y);text-align:center;font:var(--t-caption);color:var(--muted)">v0.1.0</div>
+</div></div>
+<figcaption><b>0. Splash.</b> Shown while the app connects to the saved server (fades out to Home or Sign-in). Logo, wordmark and one line of grey on pure black: three draws. Logo: AIOStreams project (github.com/Viren070/AIOStreams, branding/), AGPL-3.0, used with credit.</figcaption>
+</figure>
 
 <!-- ======================================================= 1. SIGN-IN -->
 <figure>
-<div class="frame"><div class="screen" style="background: linear-gradient(160deg, #15123a 0%, #070707 55%);">
+<div class="frame"><div class="screen" style="background: linear-gradient(160deg, #161616 0%, #070707 55%);">
   <style>
     .si-left { position: absolute; left: var(--safe-x); top: 200px; width: 760px; }
     .si-left h2 { font: var(--t-display); color: #fff; letter-spacing: -.02em; margin: 40px 0 24px; }
     .si-left p { font: var(--t-body); color: var(--muted-hi); }
     .steps { margin-top: 56px; display: grid; gap: 28px; }
     .step { display: flex; gap: 24px; align-items: center; font: var(--t-body); color: var(--fg); }
-    .step b { flex: none; width: 52px; height: 52px; border-radius: 50%; background: rgba(97,82,223,.25); color: var(--brand-300); font: var(--t-label); display: flex; align-items: center; justify-content: center; }
+    .step b { flex: none; width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.10); color: #fff; font: var(--t-label); display: flex; align-items: center; justify-content: center; }
     .auth { position: absolute; right: var(--safe-x); top: 150px; width: 860px; padding: 64px; border-radius: 32px; background: var(--paper); border: 2px solid var(--line); box-shadow: 0 32px 80px -24px rgba(0,0,0,.8); text-align: center; }
     .auth h3 { font: var(--t-h1); color: #fff; letter-spacing: -.02em; }
     .auth .lead { font: var(--t-body); color: var(--muted); margin-top: 16px; }
@@ -178,7 +191,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .code span { width: 108px; height: 140px; border-radius: 18px; background: var(--subtle); border: 2px solid var(--line); font: 600 88px/136px 'Inter', sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
     .code .gap { width: 24px; background: none; border: 0; }
     .wait { display: inline-flex; align-items: center; gap: 16px; font: var(--t-label); font-weight: 400; color: var(--muted-hi); }
-    .spin { width: 28px; height: 28px; border-radius: 50%; border: 4px solid rgba(255,255,255,.15); border-top-color: var(--brand-400); }
+    .spin { width: 28px; height: 28px; border-radius: 50%; border: 4px solid rgba(255,255,255,.15); border-top-color: #fff; }
     .server { margin: 44px 0; display: flex; align-items: center; gap: 20px; padding: 20px 28px; border-radius: 18px; background: var(--subtle); text-align: left; }
     .server .ico { font-size: 36px; color: var(--muted-hi); }
     .server div { flex: 1; }
@@ -187,7 +200,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .server .ok { font: var(--t-caption); color: var(--green-200); display: flex; align-items: center; gap: 8px; flex: none; }
     .auth .actions { display: flex; justify-content: center; gap: 24px; }
   </style>
-  <div class="nav"><div class="brand"><div class="mark"></div>AIOStreams</div></div>
+  <div class="nav"><div class="brand"><svg class="mark"><use href="#logo"/></svg>AIOStreams</div></div>
   <div class="si-left">
     <h2>Sign in on your TV without typing a password</h2>
     <p>Quick Connect links this TV to your account from a device you are already signed in on.</p>
@@ -224,7 +237,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .hero .bd { position: absolute; top: 0; right: 0; width: 1500px; height: 100%; }
     .hero .bd::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, var(--bg), rgba(7,7,7,0) 260px); } /* BackdropFrame left fade */
     .hero-content { position: absolute; left: var(--safe-x); top: 210px; width: 880px; }
-    .hero-content .kicker { font: var(--t-label); color: var(--brand-300); letter-spacing: .08em; text-transform: uppercase; font-size: 20px; }
+    .hero-content .kicker { font: var(--t-label); color: var(--muted-hi); letter-spacing: .08em; text-transform: uppercase; font-size: 20px; }
     .hero-content h2 { font: 600 80px/88px 'Inter', sans-serif; color: #fff; letter-spacing: -.02em; margin: 12px 0 20px; }
     .hero-content p { font: var(--t-body); color: #cacaca; margin-top: 20px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .home-rows { position: absolute; left: var(--safe-x); top: 640px; right: 0; }
@@ -236,7 +249,7 @@ figcaption b { color: #fff; font-weight: 600; }
     <div class="shade-side"></div><div class="shade-bottom"></div><div class="shade-top"></div>
   </div>
   <div class="nav">
-    <div class="brand"><div class="mark"></div>AIOStreams</div>
+    <div class="brand"><svg class="mark"><use href="#logo"/></svg>AIOStreams</div>
     <div class="tabs">
       <span class="pill on"><svg class="ico"><use href="#i-home"/></svg>Home</span>
       <span class="pill"><svg class="ico"><use href="#i-search"/></svg>Search</span>
@@ -267,14 +280,14 @@ figcaption b { color: #fff; font-weight: 600; }
       <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p1/464/696)"></div></div>
       <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p2/464/696)"><span class="watched"><svg class="ico"><use href="#i-check"/></svg></span></div></div>
       <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p3/464/696)"></div></div>
-      <div class="card poster"><div class="art" style="background:linear-gradient(160deg,#312887,#0b0b0b)"><div class="art-title">Northbound Static</div></div></div>
+      <div class="card poster"><div class="art" style="background:linear-gradient(160deg,#363636,#0b0b0b)"><div class="art-title">Northbound Static</div></div></div>
       <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p5/464/696)"></div></div>
       <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p6/464/696)"><span class="badge-count">4</span></div></div>
       <div class="card poster"><div class="art img" style="background-image:url(https://picsum.photos/seed/aio-p7/464/696)"></div></div>
     </div>
   </div>
 </div></div>
-<figcaption><b>2. Home.</b> Top pill-tab nav (web <code>pill-tabs</code> / <code>top-tabs</code>), hero shows the focused card's title over its backdrop with the web hero's side + bottom fades. Continue Watching uses 16:9 cards with the 8px brand progress bar; catalog rows use 2:3 posters (rounded-lg, gray-900 placeholder, white/5 hairline). A poster with no art falls back to a gradient + title. Focused card: 1.08 scale + brand-400 ring with a 4px background gap; other cards dim to 85%.</figcaption>
+<figcaption><b>2. Home.</b> Top pill-tab nav (web <code>pill-tabs</code> / <code>top-tabs</code>), hero shows the focused card's title over its backdrop with the web hero's side + bottom fades. Continue Watching uses 16:9 cards with the 8px white progress bar; catalog rows use 2:3 posters (rounded-lg, gray-900 placeholder, white/5 hairline). A poster with no art falls back to a gradient + title. Focused card: 1.08 scale + white ring with a 4px background gap; other cards dim to 85%.</figcaption>
 </figure>
 
 <!-- ======================================================= 3. TITLE PAGE -->
@@ -285,7 +298,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .tp-shade { position: absolute; inset: 0; background: linear-gradient(to right, var(--bg) 0%, rgba(7,7,7,.92) 25%, rgba(7,7,7,.35) 60%, rgba(7,7,7,.1) 100%); }
     .tp-head { position: absolute; left: var(--safe-x); top: 150px; width: 1000px; }
     .logo { font: 600 88px/92px 'Inter', sans-serif; color: #fff; letter-spacing: -.03em; text-transform: uppercase; }
-    .logo small { display: block; font: 600 28px/36px 'Inter', sans-serif; letter-spacing: .5em; color: var(--brand-300); margin-top: 8px; }
+    .logo small { display: block; font: 600 28px/36px 'Inter', sans-serif; letter-spacing: .5em; color: var(--muted-hi); margin-top: 8px; }
     .tp-head .meta { margin-top: 28px; }
     .tp-head p { font: var(--t-body); color: #cacaca; margin-top: 24px; max-width: 900px; }
     .genres { display: flex; gap: 12px; margin-top: 24px; }
@@ -295,20 +308,20 @@ figcaption b { color: #fff; font-weight: 600; }
     .tp-actions .resume .ico { font-size: 36px; }
     .resume-meta { font: var(--t-caption); color: var(--muted-hi); margin-top: 16px; display: flex; align-items: center; gap: 16px; }
     .resume-meta .bar { width: 220px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); }
-    .resume-meta .bar i { display: block; width: 36%; height: 100%; border-radius: 3px; background: var(--brand-500); }
+    .resume-meta .bar i { display: block; width: 36%; height: 100%; border-radius: 3px; background: var(--accent); }
     .seasons { position: absolute; left: var(--safe-x); top: 668px; display: flex; gap: 8px; }
     .episodes { position: absolute; left: var(--safe-x); top: 752px; right: 0; display: flex; gap: 32px; }
     .ep { flex: none; width: 400px; }
     .ep .art { position: relative; height: 225px; border-radius: var(--r-card); overflow: hidden; }
     .ep .n { font: var(--t-label); color: #fff; margin-top: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ep .s { font: var(--t-caption); color: var(--muted); }
-    .ep.cur .art { box-shadow: 0 0 0 3px rgba(159,146,255,.5); }
+    .ep.cur .art { box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
     .now { position: absolute; top: 12px; left: 12px; background: #fff; color: #000; font: 600 18px/30px 'Inter', sans-serif; padding: 0 12px; border-radius: 999px; }
   </style>
   <div class="tp-bd img" style="background-image:url(https://picsum.photos/seed/aio-meridian/1620/1080)"></div>
   <div class="tp-shade"></div><div class="shade-bottom" style="height:50%"></div>
   <div class="nav">
-    <div class="brand"><div class="mark"></div>AIOStreams</div>
+    <div class="brand"><svg class="mark"><use href="#logo"/></svg>AIOStreams</div>
     <span class="clock">20:41</span><div class="avatar">M</div>
   </div>
   <div class="tp-head">
@@ -352,7 +365,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .filters .pill span { margin-left: 10px; opacity: .6; font-weight: 400; }
     .vlist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .v { display: flex; align-items: center; gap: 28px; padding: 24px 32px; border-radius: var(--r-row); background: rgba(255,255,255,.03); border: 2px solid rgba(255,255,255,.05); }
-    .v.focus { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 4px var(--brand-400), 0 16px 40px rgba(0,0,0,.6); transform: scale(1.02); border-color: transparent; }
+    .v.focus { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 4px #fff, 0 16px 40px rgba(0,0,0,.6); transform: scale(1.02); border-color: transparent; }
     .v .go { flex: none; width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 30px; }
     .v.focus .go { background: #fff; color: #000; }
     .v .body { flex: 1; min-width: 0; }
@@ -365,9 +378,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .v .src { font: var(--t-caption); color: var(--muted-hi); display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 4px; }
     .cached { color: var(--green-200); font-size: 26px; }
     .notcached { color: var(--muted); font-size: 26px; }
-    .chip.dv { border-color: transparent; background: #312887; color: var(--brand-300); }
-    .chip.hdr { border-color: transparent; background: #494118; color: var(--amber-300); }
-    .chip.k4 { border-color: transparent; background: #fff; color: #000; }
+    .chip.k4 { border-color: #fff; color: #fff; }  /* all chips: neutral outline (BadgeChip default) */
     .best { height: 32px; padding: 0 14px; border-radius: 999px; background: #fff; color: #000; font: 600 18px/32px 'Inter', sans-serif; }
   </style>
   <div class="vs-bd img" style="background-image:url(https://picsum.photos/seed/aio-meridian/1920/1080)"></div>
@@ -386,7 +397,7 @@ figcaption b { color: #fff; font-weight: 600; }
       <div class="v focus">
         <div class="go"><svg class="ico"><use href="#i-play"/></svg></div>
         <div class="body">
-          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip dv">DV</span><span class="chip hdr">HDR10+</span><span class="chip">Atmos</span><span class="chip">HEVC</span><span class="best">Best match</span></div>
+          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip">DV</span><span class="chip">HDR10+</span><span class="chip">Atmos</span><span class="chip">HEVC</span><span class="best">Best match</span></div>
           <div class="file">Hollow.Meridian.S01E03.The.Lantern.Room.2160p.WEB-DL.DV.HDR10P.DDP5.1.Atmos.H265-NIMBUS.mkv</div>
         </div>
         <div class="side"><div class="size">18.4 GB</div><div class="src"><svg class="ico cached"><use href="#i-bolt"/></svg>Lumen &middot; RD</div></div>
@@ -394,7 +405,7 @@ figcaption b { color: #fff; font-weight: 600; }
       <div class="v">
         <div class="go"><svg class="ico"><use href="#i-play"/></svg></div>
         <div class="body">
-          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip hdr">HDR</span><span class="chip">DD+ 5.1</span><span class="chip">HEVC</span></div>
+          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip">HDR</span><span class="chip">DD+ 5.1</span><span class="chip">HEVC</span></div>
           <div class="file">Hollow.Meridian.S01E03.2160p.WEB.HDR.DDP5.1.x265-QUILL.mkv</div>
         </div>
         <div class="side"><div class="size">11.9 GB</div><div class="src"><svg class="ico cached"><use href="#i-bolt"/></svg>Harbor &middot; TB</div></div>
@@ -410,7 +421,7 @@ figcaption b { color: #fff; font-weight: 600; }
       <div class="v">
         <div class="go"><svg class="ico"><use href="#i-down"/></svg></div>
         <div class="body">
-          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip dv">DV</span><span class="chip">REMUX</span><span class="chip">TrueHD</span></div>
+          <div class="top"><span class="res">2160p</span><span class="chip k4">4K</span><span class="chip">DV</span><span class="chip">REMUX</span><span class="chip">TrueHD</span></div>
           <div class="file">Hollow.Meridian.S01.2160p.BluRay.REMUX.DV.TrueHD.7.1-ORCHID (season pack)</div>
         </div>
         <div class="side"><div class="size">64.7 GB</div><div class="src"><svg class="ico notcached"><use href="#i-cloud"/></svg>Kestrel &middot; 212 seeds</div></div>
@@ -426,7 +437,7 @@ figcaption b { color: #fff; font-weight: 600; }
     </div>
   </div>
 </div></div>
-<figcaption><b>4. Versions (streams).</b> Rows copy the web version list: rounded-xl, white/3 fill, white/5 border, play-in-circle at the start; focused row gets an inset brand-400 ring and white/8 fill. Quality chips are the web <code>BadgeChip</code> (rounded-md, white/60 border) with solid tints for 4K / DV / HDR. Green bolt = cached on the debrid service (plays instantly); grey cloud = uncached (download icon in place of play). Quick filter pills on top match <code>quick-filters</code>. Addon names are invented.</figcaption>
+<figcaption><b>4. Versions (streams).</b> Rows copy the web version list: rounded-xl, white/3 fill, white/5 border, play-in-circle at the start; focused row gets an inset white ring and white/8 fill. Quality chips are the web <code>BadgeChip</code> default (rounded-md, white/60 outline, white text); 4K gets a full-white outline. Green bolt = cached on the debrid service (plays instantly); grey cloud = uncached (download icon in place of play). Quick filter pills on top match <code>quick-filters</code>. Addon names are invented.</figcaption>
 </figure>
 
 <!-- ======================================================= 5. PLAYER -->
@@ -446,7 +457,7 @@ figcaption b { color: #fff; font-weight: 600; }
     .track { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.2); }
     .track .buf { position: absolute; left: 0; top: 0; bottom: 0; width: 52%; border-radius: 5px; background: rgba(255,255,255,.3); }
     .track .intro { position: absolute; left: 2%; top: 0; bottom: 0; width: 3.5%; background: rgba(252,211,77,.6); }
-    .track .played { position: absolute; left: 0; top: 0; bottom: 0; width: 36%; border-radius: 5px; background: var(--brand-400); }
+    .track .played { position: absolute; left: 0; top: 0; bottom: 0; width: 36%; border-radius: 5px; background: var(--accent); }
     .track .thumb { position: absolute; left: 36%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.6); }
     .track .chap { position: absolute; top: 0; bottom: 0; width: 3px; background: rgba(0,0,0,.7); }
     .times { display: flex; justify-content: space-between; margin-top: 20px; font: var(--t-label); color: #fff; font-variant-numeric: tabular-nums; }
@@ -463,7 +474,7 @@ figcaption b { color: #fff; font-weight: 600; }
   <div class="pl-video img" style="background-image:url(https://picsum.photos/seed/aio-e3/1920/1080)"></div>
   <div class="pl-top"></div><div class="pl-bot"></div>
   <div class="pl-title"><h2>Hollow Meridian</h2><div>S1 E3 &middot; The Lantern Room</div></div>
-  <div class="pl-info"><span class="clock">20:43 &middot; ends 21:17</span><span class="chip k4" style="border-color:transparent;background:#fff;color:#000">4K</span><span class="chip" style="border-color:transparent;background:#312887;color:var(--brand-300)">DV</span><span class="chip">Atmos</span></div>
+  <div class="pl-info"><span class="clock">20:43 &middot; ends 21:17</span><span class="chip k4">4K</span><span class="chip">DV</span><span class="chip">Atmos</span></div>
   <span class="btn btn-white skip focus"><svg class="ico"><use href="#i-skip"/></svg>Skip intro</span>
   <div class="seek">
     <div class="track"><div class="buf"></div><div class="intro"></div><div class="played"></div><div class="chap" style="left:22%"></div><div class="chap" style="left:61%"></div><div class="chap" style="left:88%"></div><div class="thumb"></div></div>
@@ -481,7 +492,7 @@ figcaption b { color: #fff; font-weight: 600; }
     </div>
   </div>
 </div></div>
-<figcaption><b>5. Player overlay.</b> Two linear scrims (top 80% black, bottom 90%) instead of the web app's glass; seek bar copies <code>seek-bar.tsx</code>: white/20 track, white/30 buffered, brand-400 played, amber-300/60 intro segment, black chapter ticks, white thumb. "Skip intro" is the white pill and takes focus automatically while the intro segment plays (OK skips, Down reaches the controls). Overlay hides after 4 s idle (opacity fade).</figcaption>
+<figcaption><b>5. Player overlay.</b> Two linear scrims (top 80% black, bottom 90%) instead of the web app's glass; seek bar copies <code>seek-bar.tsx</code>: white/20 track, white/30 buffered, white played (web uses the accent here; we keep chrome neutral), amber-300/60 intro segment, black chapter ticks, white thumb. "Skip intro" is the white pill and takes focus automatically while the intro segment plays (OK skips, Down reaches the controls). Overlay hides after 4 s idle (opacity fade).</figcaption>
 </figure>
 
 <!-- ======================================================= 6. NEXT EPISODE -->
@@ -526,7 +537,7 @@ figcaption b { color: #fff; font-weight: 600; }
       <div class="row2">
         <span class="btn btn-white playnow focus" style="height:88px">
           <span class="ring">
-            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="6"/><circle cx="36" cy="36" r="30" fill="none" stroke="#6152df" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="75.4"/></svg>
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="6"/><circle cx="36" cy="36" r="30" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="75.4"/></svg>
             <span>6</span>
           </span>
           Play next episode
@@ -536,8 +547,10 @@ figcaption b { color: #fff; font-weight: 600; }
     </div>
   </div>
 </div></div>
-<figcaption><b>6. Next-episode card over the end credits.</b> Follows the web <code>next-episode.tsx</code> card (gray-950 paper, white/10 border, rounded-xl, 16:9 still, uppercase muted "Up next") scaled for TV. The web app's thin countdown bar becomes a brand-500 ring inside the focused Play button (an arc mesh in GL, 10 s total, 6 s left shown). Back or "Watch credits" dismisses it.</figcaption>
+<figcaption><b>6. Next-episode card over the end credits.</b> Follows the web <code>next-episode.tsx</code> card (gray-950 paper, white/10 border, rounded-xl, 16:9 still, uppercase muted "Up next") scaled for TV. The web app's thin countdown bar becomes a black ring inside the focused Play button (an arc mesh in GL, 10 s total, 6 s left shown). Back or "Watch credits" dismisses it.</figcaption>
 </figure>
+
+<p style="font:400 14px/22px 'Inter', sans-serif;color:var(--muted)">Logo: the AIOStreams logo ("Logo White (No BG)"), from the <code>branding/</code> folder of the AIOStreams repository (github.com/Viren070/AIOStreams), licensed AGPL-3.0, used unmodified with credit. This is an unofficial client. All titles, people, addon names and artwork are placeholders.</p>
 </div>
 
 <script>

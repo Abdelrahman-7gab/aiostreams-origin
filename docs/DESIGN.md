@@ -50,6 +50,7 @@ The target is feature parity with the official AIOStreams app, built in phases (
 3. Calendar, Live TV, trailers, and the rest of FEATURES.md.
 
 ## Look
-A 10-foot UI matching the official app's colours and type, drawn with plain GL (rounded rectangles,
+A 10-foot UI matching the official app's dark look (black and grey, white focus ring and progress, the
+AIOStreams logo on the splash, sign-in and Home), its type (Inter), drawn with plain GL (rounded rectangles,
 gradients, images, a soft glow for focus, fades and scale animations; no blur), so it stays smooth on budget
 TVs. The mockup in docs/mockup/ is the reference.
