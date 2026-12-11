@@ -24,6 +24,7 @@ void osk_close(Osk *k) { k->open = 0; tween_to(&k->a, 0, 0.2f, EASE_OUT); }
 float osk_height(void) { return 5 * (KH + GAP) - GAP; }
 int osk_key(Osk *k, int key, char *buf, size_t cap) {
   if (!k->open) return 0; int r0 = k->r, c0 = k->c;
+  key = app_mirror_key(key); /* the keys are always laid out left to right (addresses, names): undo the app's right-to-left swap */
   if (key == K_LEFT) { if (k->c > 0) k->c--; }
   else if (key == K_RIGHT) { if (k->c < ncols(k->r) - 1) k->c++; }
   else if (key == K_UP) { if (k->r > 0) { int fx = (int)(key_x(k->r, k->c) + key_w(k->r, k->c) / 2); k->r--; k->c = fx / (int)(KW + GAP); if (k->c >= ncols(k->r)) k->c = ncols(k->r) - 1; } else return 0; }

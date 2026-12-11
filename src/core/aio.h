@@ -12,7 +12,7 @@
 
 #define AIO_CLIENT_NAME    "AIOStreams webOS" /* the name packages/web gives itself on webOS */
 #define AIO_DEVICE_NAME    "LG webOS TV" /* default; the app may put the model in s->device_name */
-#define AIO_CLIENT_VERSION "0.2.0"
+#define AIO_CLIENT_VERSION "0.2.1"
 #define AIO_TICKS_PER_MS   10000LL
 #define AIO_LAST_VERSIONS  64
 #define AIO_TRACK_UNSET    (-2) /* in a report: leave the track index out; -1 means "off" */
