@@ -425,7 +425,8 @@ static void q_text(const char *t) { ted_insert(q_ed(), t); Q.typedAt = app_now()
 static void field_act(int a, int b) { (void)a; (void)b; Q.editing = 1; phone_keyboard(1); }
 static void clear_act(int a, int b) { (void)a; (void)b; Q.q[0] = 0; qLink[0] = 0; qLinkHint = 0; q_ask(); Q.editing = 1; phone_keyboard(1); }
 static void sug_act(int i, int b) { (void)b; if (i < Q.nsug) { snprintf(Q.q, sizeof Q.q, "%s", Q.sug[i]); Q.asked = 1; q_ask(); Q.editing = 0; phone_keyboard(0); } }
-void ph_search_dev(const char *q) { app_go(SCR_SEARCH, NULL, 0); snprintf(Q.q, sizeof Q.q, "%s", q); q_ask(); } /* (development: SB_OPEN="q:words") */
+void ph_search_open(void);
+void ph_search_dev(const char *q) { ph_search_open(); snprintf(Q.q, sizeof Q.q, "%s", q); q_ask(); } /* (development: SB_OPEN="q:words", the layer over Home as a tap on Search opens it) */
 static void q_focus(int r, int i) { Q.fr = r; Q.fi = i; if (r >= 0 && r < Q.nd && i < Q.res[r].n) accent_tint_fetch(Q.res[r].items[i].id, Q.res[r].items[i].poster, Q.res[r].items[i].logo); }
 static void q_enter(const void *p) { (void)p; bg_clear(); Q.fr = -1; if (!Q.q[0]) { Q.editing = 1; phone_keyboard(1); } }
 static void q_leave(void) { phone_keyboard(0); Q.editing = 0; }
@@ -437,7 +438,7 @@ static void q_draw(void) {
   float fieldY = SB_H - (KB_H > INS_B ? KB_H : INS_B) - 18 - 88, top = INS_T + 88; /* the field rides on the keyboard */
   ph_drag(0, top, SB_W, fieldY - top, &Q.v, 1); scroll_tick(&Q.v);
   float y = top + 10 - Q.v.pos;
-  for (int i = 0; i < Q.nd; i++) if (Q.res[i].n > 0) { char t[200]; snprintf(t, sizeof t, "%s", Q.defs[i].title); for (char *c = t; *c; c++) if (*c != ' ' && *c != '.' && (unsigned char)*c != 0xc2 && (unsigned char)*c != 0xb7 && *c != '-') { text_draw(t, PAD, y, F_H2 - 2, 800, TXT, -0.3f, SB_W - 2 * PAD, ALIGN_START); y += 52; break; } /* no heading when it has no words */ y += poster_grid(&Q.res[i], y, q_focus, i, Q.fr == i ? Q.fi : -1) + 20; }
+  for (int i = 0; i < Q.nd; i++) if (Q.res[i].n > 0) { char t[200]; snprintf(t, sizeof t, "%s", Q.defs[i].title); for (char *c = t; *c; c++) if (*c != ' ' && *c != '.' && (unsigned char)*c != 0xc2 && (unsigned char)*c != 0xb7 && *c != '-') { text_draw(t, PAD, y, F_H2 - 2, 800, TXT, -0.3f, SB_W - 2 * PAD, ALIGN_START); y += 52; break; } /* no heading when it has no words */ { extern int ph_grid_names; ph_grid_names = 1; y += poster_grid(&Q.res[i], y, q_focus, i, Q.fr == i ? Q.fi : -1) + 20; ph_grid_names = 0; } }
   if (Q.q[0] && Q.asked && Q.got < Q.nd) spinner(SB_W / 2, y + 50, 20);
   if (qLink[0] && !qLinkHint) { /* the link's card: what it is and where from, the play mark on the accent; a tap plays it */
     char nm[200], host[96]; link_label(nm, sizeof nm, host, sizeof host); float cx0 = PAD, cw = SB_W - 2 * PAD, ch = 168, d = 104, ccy = y + 10; int pr = ph_pressed(cx0, ccy, cw, ch);
