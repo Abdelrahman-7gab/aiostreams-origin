@@ -125,7 +125,11 @@ Uninstall: Settings → Apps → AIOStreams Origin → Uninstall, or `adb uninst
    device already signed in to AIOStreams) or your user name and password, then pick a profile.
 
 In the IPTV build, set up your provider in Settings → IPTV. Updating: install the newer file the same way; your
-sign-in and IPTV details stay. Casting and the torrent and download engines aren't included yet.
+sign-in and IPTV details stay.
+
+**Casting:** the cast button (bottom right) finds AIOStreams Origin on your LG or Android TV on the same Wi-Fi
+(opening it if it's closed), pairs once with a 4-digit code shown on the TV, then plays there with the phone as the
+remote. The torrent and download engines aren't included yet.
 
 ## Keep Developer Mode on (LG)
 Developer Mode only lasts a limited time (the Developer Mode app shows what is left). Open the Developer Mode
