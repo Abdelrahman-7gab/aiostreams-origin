@@ -15,8 +15,9 @@ Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin, LG or Googl
 - a Samsung Galaxy S24 Ultra (Android 17), the phone app (64-bit file only so far).
 
 ## Download
-Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest),
-then install it as below. Each release has a plain and an IPTV file per platform; pick one:
+Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases),
+then install it as below (a release may carry only some platforms: take the newest one that has your file). Each
+platform has a plain and an IPTV file; pick one:
 
 | File | What it is |
 |---|---|
@@ -100,7 +101,7 @@ Open **AIOStreams** from the TV's app list and sign in with your server address 
 No developer mode or account needed: install the `.apk` like any app from outside the Play Store.
 
 **On the TV, with the Downloader app** (free in the Play Store / Amazon Appstore):
-1. Open Downloader, type this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest)
+1. Open Downloader, type this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases)
    address, and download `aiostreams-bundled-iptv-androidtv_<version>.apk` (or the plain `aiostreams-androidtv_...`).
 2. When Android asks, allow Downloader to install unknown apps, then press **Install**.
 
@@ -117,7 +118,7 @@ Updating: install the newer `.apk` the same way (`adb install -r` or Downloader)
 Uninstall: Settings → Apps → AIOStreams Origin → Uninstall, or `adb uninstall io.github.abdelrahman7gab.aiostreams`.
 
 ## Install on an Android phone or tablet
-1. On the phone, open this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest)
+1. On the phone, open this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases)
    and download `aiostreams-bundled-iptv-android-phone_<version>-arm64-v8a.apk` (or the plain one; `armeabi-v7a`
    only for old 32-bit phones).
 2. Open the downloaded file. When Android asks, allow your browser or Files app to install unknown apps, then **Install**.
