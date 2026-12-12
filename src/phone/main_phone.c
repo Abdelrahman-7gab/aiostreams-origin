@@ -496,6 +496,7 @@ int main(int argc, char **argv) {
       else if (!strncmp(o, "coll:", 5)) { snprintf(dp.it.type, sizeof dp.it.type, "collection"); snprintf(dp.it.id, sizeof dp.it.id, "%s", o); app_go(SCR_SIM, &dp, 0); }
       else if (!strcmp(o, "lib")) app_go(SCR_LIB, NULL, 0);
       else if (!strcmp(o, "set")) app_go(SCR_SET, NULL, 0);
+      else if (!strncmp(o, "q:", 2)) { extern void ph_search_dev(const char *); ph_search_dev(o + 2); }
 #if SB_IPTV
       else if (!strcmp(o, "iptv")) { extern void login_iptv(void); login_iptv(); }
 #endif

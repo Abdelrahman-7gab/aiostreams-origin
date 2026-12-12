@@ -89,14 +89,15 @@ float row_draw(const char *title, const ItemList *l, int wide, float y, Scroll *
 
 float poster_grid(const ItemList *l, float y, HitFn focus, int tag, int focusedIdx) {
   int cols = SB_W >= 1300 ? 6 : SB_W >= 1050 ? 5 : SB_W >= 860 ? 4 : 3; if (ph_tabw()) { int c = (int)((SB_W - 2 * PAD + 14) / (220 + 14) + 0.5f); cols = c > cols ? c : cols; } /* (a tablet sideways: posters of about 220, as many as fit) */ float gap = 14, w = (SB_W - 2 * PAD - gap * (cols - 1)) / cols, h = w * 1.5f; /* more across on a wider screen */
+  float nh = SCR == SCR_SEARCH ? 10 + text_line_height(F_SMALL) + 6 : 0; /* Search: each title's name under its poster */
   float shift = 0; int lib = SCR == SCR_LIB; for (int i = 0; i < l->n; i++) { float lk = lib ? leave_k(&l->items[i], 1) : 0, f = i - shift; shift += lk; /* (a card going: the ones after slide back a place, along the grid) */
-    int c0 = (int)floorf(f); float fr = f - c0; float x0 = PAD + (c0 % cols) * (w + gap), y0 = y + (c0 / cols) * (h + gap), x1 = PAD + ((c0 + 1) % cols) * (w + gap), y1 = y + ((c0 + 1) / cols) * (h + gap);
+    int c0 = (int)floorf(f); float fr = f - c0; float x0 = PAD + (c0 % cols) * (w + gap), y0 = y + (c0 / cols) * (h + gap + nh), x1 = PAD + ((c0 + 1) % cols) * (w + gap), y1 = y + ((c0 + 1) / cols) * (h + gap + nh);
     float x = x0 + (x1 - x0) * fr, yy = y0 + (y1 - y0) * fr;
     if (yy + h < 0 || yy > SB_H || lk >= 0.999f) continue;
     if (lk > 0) { float k2 = 1 - 0.25f * lk; gfx_opacity_push(1 - lk); gfx_scale_push(k2, k2, x + w / 2, yy + h / 2); }
     int pr = ph_pressed(x, yy, w, h) || (focusedIdx == i && app_hold_progress() > 0);
-    card_at(&l->items[i], x, yy, w, h, 0, 0, lift_key(l, i), pr); if (lk > 0) { gfx_scale_pop(); gfx_opacity_pop(); } else hit_add(x, yy, w, h, focus, NULL, tag, i); }
-  return l->n ? ((l->n + cols - 1) / cols) * (h + gap) : 0;
+    card_at(&l->items[i], x, yy, w, h, 0, 0, lift_key(l, i), pr); if (nh > 0) text_draw(l->items[i].name, x + w / 2, yy + h + 10, F_SMALL, 600, TXT2, 0, w - 4, ALIGN_CENTER); if (lk > 0) { gfx_scale_pop(); gfx_opacity_pop(); } else hit_add(x, yy, w, h, focus, NULL, tag, i); }
+  return l->n ? ((l->n + cols - 1) / cols) * (h + gap + nh) : 0;
 }
 
 int button(float x, float y, float w, float h, const char *icon, const char *label, int kind, HitFn act, int a, int b) {

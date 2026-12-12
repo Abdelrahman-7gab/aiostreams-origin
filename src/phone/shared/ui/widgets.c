@@ -349,7 +349,10 @@ static int card_body(const Item *it, const CardPrep *cp, float x, float y, float
 #if SB_IPTV
   else if (!strncmp(it->id, "iptv_", 5)) { /* the IPTV addon's title: IPTV, small, on dark glass in the top corner (the same name may be an AIOStreams title too) */
     static float iw; if (!iw) iw = text_width("IPTV", 20, 800, 1.2f); float cw = 13 + iw + 13, ch = 8 + text_line_height(20), cx = rtl ? x + w - 12 - cw : x + 12;
-    gfx_rrect(cx, y + 12, cw, ch, ch / 2, RGBA(12, 11, 17, 199)); text_draw("IPTV", cx + 13, y + 12 + 4, 20, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
+    gfx_rrect(cx, y + 12, cw, ch, ch / 2, RGBA(12, 11, 17, 199)); text_draw("IPTV", cx + 13, y + 12 + 4, 20, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT);
+    const char *ty = !strcmp(it->type, "movie") ? T("Movie") : !strcmp(it->type, "series") ? T("Series") : NULL; /* what it is, beside IPTV (IPTV titles mix in with the others) */
+    if (ty) { float tw = text_width(ty, 20, 700, 0.4f), tw2 = 13 + tw + 13, tx = rtl ? cx - 8 - tw2 : cx + cw + 8;
+      gfx_rrect(tx, y + 12, tw2, ch, ch / 2, RGBA(12, 11, 17, 199)); text_draw(ty, tx + 13, y + 12 + 4, 20, 700, WHITE_A(235), 0.4f, 0, ALIGN_LEFT); } }
 #endif
   if (wide) {
     /* the name over a fade (12 15 26 padding: the inset progress line sits under it), the time left in a chip */
