@@ -1,20 +1,22 @@
-# AIOStreams Origin: AIOStreams for LG webOS and Android TV (unofficial)
+# AIOStreams Origin: AIOStreams for LG webOS, Android TV and Android phones (unofficial)
 
-> **Built on top of [stremio-origin](https://github.com/stremio-origin/webos).** This is stremio-origin's fast native
+> **Built on top of [stremio-origin](https://github.com/stremio-origin/webos)** (and, for phones, its
+> [android-phone](https://github.com/stremio-origin/android-phone) app). This is stremio-origin's fast native
 > TV app (its screens, player, seek previews, subtitles and speed), with your AIOStreams server as its data source.
 > All credit for the app itself goes to the stremio-origin authors; see [Licences and credits](#licences-and-credits).
 
-A native app for LG webOS TVs and Android TV / Google TV. It signs in to **your own AIOStreams server** (its Jellyfin-compatible API, with
+A native app for LG webOS TVs, Android TV / Google TV, and Android phones and tablets. It signs in to **your own AIOStreams server** (its Jellyfin-compatible API, with
 Quick Connect, password and profiles) and shows your server's catalogs, titles, streams, Continue Watching, watched
 marks and favourites. No Stremio account needed.
 
 Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin, LG or Google. Work in progress, tested so far on:
 - two LG TVs (webOS TV 7, 2022 models);
-- a Xiaomi Mi Box 4 (Android 9).
+- a Xiaomi Mi Box 4 (Android 9);
+- a Samsung Galaxy S24 Ultra (Android 17), the phone app (64-bit file only so far).
 
 ## Download
 Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest),
-then install it as below. Each release has two files per platform; pick one:
+then install it as below. Each release has a plain and an IPTV file per platform; pick one:
 
 | File | What it is |
 |---|---|
@@ -22,10 +24,16 @@ then install it as below. Each release has two files per platform; pick one:
 | `io.github.abdelrahman7gab.nativeaio_<version>-bundled-iptv_arm.ipk` | **AIOStreams Origin IPTV** for LG webOS: the same app plus your IPTV provider ([below](#aiostreams--iptv-a-second-build)) |
 | `aiostreams-androidtv_<version>.apk` | **AIOStreams** for Android TV / Google TV (64- and 32-bit in one file) |
 | `aiostreams-bundled-iptv-androidtv_<version>.apk` | **AIOStreams Origin IPTV** for Android TV / Google TV |
+| `aiostreams-android-phone_<version>-arm64-v8a.apk` | **AIOStreams** for Android phones and tablets (almost every phone from 2017 on) |
+| `aiostreams-bundled-iptv-android-phone_<version>-arm64-v8a.apk` | **AIOStreams Origin IPTV** for phones and tablets |
+| `...-armeabi-v7a.apk` | the same two for older 32-bit phones |
 
 On each platform, the plain and IPTV builds share one app id: installing one replaces the other, and your AIOStreams
 sign-in is kept. The Android TV files work on Android 5.0 and up (Google TV, Chromecast with Google TV, Mi Box,
 Shield, Fire TV...).
+
+The phone app is a separate app (`io.github.abdelrahman7gab.aiostreams.phone`) that can sit beside the TV app on the
+same device; its plain and IPTV files replace each other. It needs Android 7.0 or newer.
 
 ## What's different from stremio-origin
 - Sign-in is AIOStreams: your server address, then Quick Connect or user name and password (PIN), then who's watching.
@@ -108,6 +116,17 @@ Open **AIOStreams Origin** from the TV's apps and sign in with your server addre
 Updating: install the newer `.apk` the same way (`adb install -r` or Downloader); your sign-in and IPTV details stay.
 Uninstall: Settings → Apps → AIOStreams Origin → Uninstall, or `adb uninstall io.github.abdelrahman7gab.aiostreams`.
 
+## Install on an Android phone or tablet
+1. On the phone, open this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest)
+   and download `aiostreams-bundled-iptv-android-phone_<version>-arm64-v8a.apk` (or the plain one; `armeabi-v7a`
+   only for old 32-bit phones).
+2. Open the downloaded file. When Android asks, allow your browser or Files app to install unknown apps, then **Install**.
+3. Open **AIOStreams Origin**, type your server's address, and sign in with Quick Connect (approve the code from a
+   device already signed in to AIOStreams) or your user name and password, then pick a profile.
+
+In the IPTV build, set up your provider in Settings → IPTV. Updating: install the newer file the same way; your
+sign-in and IPTV details stay. Casting and the torrent and download engines aren't included yet.
+
 ## Keep Developer Mode on (LG)
 Developer Mode only lasts a limited time (the Developer Mode app shows what is left). Open the Developer Mode
 app now and then and press **Extend** while the TV is online. If it runs out, LG turns Developer Mode off at the
@@ -143,9 +162,19 @@ The release key is made on the first `apk.sh release` in `~/origin-build/android
 with its password; `ATV_KEYS=` for another folder). Keep both safe and out of the repo: every later update has to be
 signed with the same key. `apk.sh debug` signs with the SDK's debug key instead.
 
+### Phones and tablets
+Same Android tools as Android TV, plus `build/atv-<abi>/deps` from `build-deps.sh` above. The phone build needs a
+checkout path without spaces.
+```sh
+tools/phone/build.sh mac                     # a Mac preview (Homebrew SDL2): build/phone-mac/stremioorigin-phone
+tools/phone/build.sh arm64-v8a && tools/phone/build.sh armeabi-v7a   # build/phone-<abi>/libmain.so (IPTV=1: -iptv)
+tools/phone/apk.sh release                   # build/apk-phone/aiostreams-android-phone_<version>-<abi>.apk, one per ABI
+```
+It signs with the same key as Android TV (`~/origin-build/android/keys/tv.properties`).
+
 ### Everything for a release
 ```sh
-tools/release-all.sh       # the two webOS packages and the two APKs in build/release-<version>/, with SHA256SUMS
+tools/release-all.sh       # every package (webOS, Android TV, phone) in build/release-<version>/, with SHA256SUMS
 ```
 
 ## Known limits
@@ -171,6 +200,8 @@ and are never written to logs.
 This combined work is AGPL-3.0 ([LICENSE](LICENSE)); the parts from stremio-origin stay GPL-3.0 (GPLv3 §13 allows the combination).
 - [stremio-origin/webos](https://github.com/stremio-origin/webos) (GPL-3.0): the app itself (almost all of `src/`,
   `assets/`, `tests/`, most of `tools/`). Licence in `third_party/licenses/stremio-origin-LICENSE`; per-file notices kept.
+- [stremio-origin/android-phone](https://github.com/stremio-origin/android-phone) (GPL-3.0): the phone and tablet
+  app (`src/phone/`, `android-phone/`, `tools/phone/`), merged with this fork's changes.
 - [AIOStreams](https://github.com/Viren070/AIOStreams) by Viren070 (AGPL-3.0): the server this app uses, and its
   logo (from its `branding/` folder, unmodified) for the icon and start screen.
 - [native-aio](https://github.com/thomasrtg/native-aio) by thomasrtg (AGPL-3.0): a native AIOStreams client for
@@ -180,5 +211,5 @@ This combined work is AGPL-3.0 ([LICENSE](LICENSE)); the parts from stremio-orig
   provider handling (Xtream Codes, M3U) that the IPTV build's on-TV addon (`src/core/iptvaddon.c`) ports to C.
 - [openlgtv/buildroot-nc4](https://github.com/openlgtv/buildroot-nc4): the webOS SDK the build uses.
 - Third-party libraries (details in `third_party/licenses/README.txt`): FreeType, HarfBuzz, FriBidi, libass, cJSON,
-  stb, qrcodegen, libwebp, SDL2, micro-ecc (BSD-2-Clause), Brad Conte's crypto-algorithms (public domain),
+  stb, qrcodegen, libwebp, SDL2, libVLC for Android (LGPL-2.1, the phone app's player), micro-ecc (BSD-2-Clause), Brad Conte's crypto-algorithms (public domain),
   FFmpeg (LGPL-2.1, optional DTS converter), libdovi (MIT, optional), Lucide (ISC) and Phosphor (MIT) icons.
