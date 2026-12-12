@@ -196,6 +196,19 @@ tools/release-all.sh       # every package (webOS, Android TV, phone) in build/r
 tools/tv-link.sh v<version> # after publishing ANY release (phone-only too): attaches aiostreams-origin-androidtv.apk, the Downloader link
 ```
 
+## Working on another machine
+Everything an agent needs travels with this repo: `CLAUDE.md` (the rules) and `.claude/skills/` (install on
+devices, release, deploy the server). On a new Mac:
+1. Clone this repo (and `iptv-origin`, and the `AIOStreams` fork if you'll change the server). Sign in to GitHub
+   with `gh auth login`.
+2. Install the tools: `npm i -g @webos-tools/cli` (LG), `brew install android-platform-tools` (adb), and for
+   building, the toolchains under "Build it yourself".
+3. Copy `~/origin-build/android/keys/` from the old Mac. It holds the Android signing key; without it, updates
+   won't install over the apps already on your devices. Never commit it.
+4. Pair each LG TV again (Key Server on, type the passphrase), and allow the new Mac on each Android device.
+5. Open Claude Code in this folder and ask, for example, "install the latest version on the TV" or "release
+   the phone fix".
+
 ## Known limits
 - Needs an AIOStreams server you can reach from the TV, with its Jellyfin apps option on.
 - Debrid and HTTP streams only: no torrent (P2P) engine.
