@@ -117,7 +117,8 @@ The code always gets the newest Android TV version (the Bundled IPTV build). To 
 or use the app's own update notice. Want the plain build without IPTV? Download
 `aiostreams-androidtv_<version>.apk` from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases).
 
-**From a computer, with adb** (Android's platform tools):
+### Install on Android TV from a computer (adb)
+With Android's platform tools:
 1. On the TV, turn on Developer options (Settings → Device Preferences → About → press **Build** 7 times), then
    **USB debugging** or **Network debugging** in Developer options.
 2. Run these, and allow the computer on the TV when it asks:
