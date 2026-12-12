@@ -1,6 +1,6 @@
 {
   "id": "io.github.abdelrahman7gab.nativeaio",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "vendor": "AIOStreams (unofficial)",
   "type": "native",
   "main": "aiostreams",
