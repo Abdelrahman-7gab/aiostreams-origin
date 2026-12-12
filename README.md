@@ -103,7 +103,7 @@ No developer mode or account needed: install the `.apk` like any app from outsid
 ### Install on Android TV with Downloader
 The easiest way: no computer, nothing to type but a number.
 
-**Downloader code: ______**
+**Downloader code: `1561943`** (or `aftv.news/1561943` in any browser)
 
 1. On the TV, install **Downloader** (by AFTVnews) from the Google Play Store or Amazon Appstore.
 2. Allow it to install apps: Settings → Apps → Security & restrictions (Fire TV: Settings → My Fire TV →
