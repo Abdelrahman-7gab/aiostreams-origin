@@ -100,10 +100,22 @@ Open **AIOStreams** from the TV's app list and sign in with your server address 
 ## Install on Android TV / Google TV
 No developer mode or account needed: install the `.apk` like any app from outside the Play Store.
 
-**On the TV, with the Downloader app** (free in the Play Store / Amazon Appstore):
-1. Open Downloader, type this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases)
-   address, and download `aiostreams-bundled-iptv-androidtv_<version>.apk` (or the plain `aiostreams-androidtv_...`).
-2. When Android asks, allow Downloader to install unknown apps, then press **Install**.
+### Install on Android TV with Downloader
+The easiest way: no computer, nothing to type but a number.
+
+**Downloader code: ______**
+
+1. On the TV, install **Downloader** (by AFTVnews) from the Google Play Store or Amazon Appstore.
+2. Allow it to install apps: Settings → Apps → Security & restrictions (Fire TV: Settings → My Fire TV →
+   Developer options) → **Unknown sources** → turn on **Downloader**.
+3. Open Downloader, type the code above in the address box and press **Go**. (Instead of the code you can type
+   the full address: `https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest/download/aiostreams-origin-androidtv.apk`)
+4. When it finishes downloading, press **Install**, then **Open**. Downloader offers to delete the file afterwards:
+   say yes.
+
+The code always gets the newest Android TV version (the Bundled IPTV build). To update later, do the same again,
+or use the app's own update notice. Want the plain build without IPTV? Download
+`aiostreams-androidtv_<version>.apk` from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases).
 
 **From a computer, with adb** (Android's platform tools):
 1. On the TV, turn on Developer options (Settings → Device Preferences → About → press **Build** 7 times), then
@@ -180,6 +192,7 @@ It signs with the same key as Android TV (`~/origin-build/android/keys/tv.proper
 ### Everything for a release
 ```sh
 tools/release-all.sh       # every package (webOS, Android TV, phone) in build/release-<version>/, with SHA256SUMS
+tools/tv-link.sh v<version> # after publishing ANY release (phone-only too): attaches aiostreams-origin-androidtv.apk, the Downloader link
 ```
 
 ## Known limits
