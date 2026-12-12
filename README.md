@@ -198,7 +198,7 @@ tools/tv-link.sh v<version> # after publishing ANY release (phone-only too): att
 
 ## Working on another machine
 Everything an agent needs travels with this repo: `CLAUDE.md` (the rules) and `.claude/skills/` (install on
-devices, release, deploy the server). On a new Mac:
+devices, release). On a new Mac:
 1. Clone this repo (and `iptv-origin`, and the `AIOStreams` fork if you'll change the server). Sign in to GitHub
    with `gh auth login`.
 2. Install the tools: `npm i -g @webos-tools/cli` (LG), `brew install android-platform-tools` (adb), and for

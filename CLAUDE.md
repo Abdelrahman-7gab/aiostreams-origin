@@ -2,7 +2,8 @@
 
 This repo (AIOStreams Origin) is the hub for the owner's TV apps. Its sister repos:
 - `Abdelrahman-7gab/iptv-origin`: IPTV Origin, the same engine as an IPTV-only app. Same tools and layout.
-- `Abdelrahman-7gab/AIOStreams`: the owner's fork of the AIOStreams server the apps sign in to.
+- `Abdelrahman-7gab/AIOStreams`: the owner's fork of the AIOStreams server the apps sign in to. Server changes
+  and deploys belong there (its `deploy-server` skill, on the `subtitle-sync` branches).
 
 The repo is public: never commit addresses on the owner's network, passphrases, tokens, signing keys,
 configuration links or the Coolify dashboard address.
@@ -10,7 +11,6 @@ configuration links or the Coolify dashboard address.
 ## Skills (`.claude/skills/`)
 - `install-on-devices`: put either app on an LG TV, an Android TV box or an Android phone.
 - `release`: build and publish a version of either app.
-- `deploy-server`: ship a change to the owner's AIOStreams server on Coolify.
 
 ## The owner's standing rules
 - Install the **bundled-IPTV** build of AIOStreams Origin on every TV and phone, never the plain one, unless asked.
