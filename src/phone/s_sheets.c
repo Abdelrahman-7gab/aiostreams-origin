@@ -509,7 +509,7 @@ static void sup_gone(void) { supportcard_sheet_gone(); }
 static int crOpen, crAnswered;
 static void cr_pick(int a, int b) { (void)b; if (crAnswered) return; crAnswered = 1; crashrep_answer(a); pplat_haptic_k(a > 0 ? HK_POP : HK_TICK, 0.7f); if (a > 0) toast(T("Sent to the developer"), 2200, NULL); ph_sheet_close(); }
 static void cr_draw(float a) {
-  const float cw = SB_W - 2 * PAD; const char *tt = T("Stremio Origin closed unexpectedly"), *ln = T("Send crash reports by themselves? Only what led to the crash, sealed so only the developer can read it, and deleted after 30 days.");
+  const float cw = SB_W - 2 * PAD; const char *tt = T("AIOStreams Origin closed unexpectedly"), *ln = T("Send crash reports by themselves? Only what led to the crash, sealed so only the developer can read it, and deleted after 30 days.");
   int n1 = text_wrap_count(tt, cw - 40, 3, F_H2, 800, -0.3f), n2 = text_wrap_count(ln, cw - 60, 5, F_SMALL + 1, 500, 0); if (n1 < 1) n1 = 1; if (n2 < 1) n2 = 1;
   float lw = cw - 60; if (n2 > 1) while (lw > 200 && text_wrap_count(ln, lw - 12, 5, F_SMALL + 1, 500, 0) == n2) lw -= 12; /* (its lines even) */
   float h = 46 + n1 * 42 + 12 + n2 * 32 + 34 + 84 + 12 + 84 + 10 + 64 + 18 + INS_B, y = sheet_panel(h, a), ty = y + 46;

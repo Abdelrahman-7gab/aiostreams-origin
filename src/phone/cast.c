@@ -49,7 +49,7 @@ __attribute__((weak)) const char *pplat_hello_name(void) { return "Phone"; } /* 
 #include <sys/stat.h>
 
 static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
-#define TV_APP_LG "tv.stremioorigin.app"
+#define TV_APP_LG "io.github.abdelrahman7gab.nativeaio" /* (AIOStreams Origin on LG, plain or IPTV: one app id) */
 #define TV_APP_SAMSUNG "StrOrigTV1.StremioOrigin" /* (its package alone, StrOrigTV1, tried after it) */
 #define RX_PORT 8766
 enum { K_LG = 1, K_SAMSUNG, K_ANDROID, K_OTHER };
@@ -282,7 +282,7 @@ static int lg_launch(int i, CURL *c, const char *ip, const char *key0, char *err
   while (!done && now_s() < end) { char *r = ws_next(c, 1000, m, sizeof m, &dead); if (dead) break; if (!r) continue; cJSON *js = cJSON_Parse(r); if (!js) continue; const char *id = js_str(js, "id", ""); const cJSON *pl = js_obj(js, "payload");
     if (!strcmp(id, "info1")) { const char *mac = js_str(js_obj(pl, "wiredInfo"), "macAddress", ""); if (!*mac || strcmp(js_str(js_obj(pl, "wiredInfo"), "state", ""), "connected")) { const char *w = js_str(js_obj(pl, "wifiInfo"), "macAddress", ""); if (*w) mac = w; }
       if (*mac) { pthread_mutex_lock(&mu); snprintf(newMac, sizeof newMac, "%s", mac); snprintf(newMacIp, sizeof newMacIp, "%s", ip); pthread_mutex_unlock(&mu); } }
-    else if (!strcmp(id, "launch1")) { done = 1; if (!strcmp(js_str(js, "type", ""), "error") || !js_bool(pl, "returnValue", 1)) { const char *e = js_str(js, "error", js_str(pl, "errorText", "")); snprintf(err, ecap, "%s", strstr(e, "not found") || strstr(e, "404") || strstr(e, "exist") ? T("Stremio Origin is not on this TV") : T("The TV would not open the app")); } else ok = 1; }
+    else if (!strcmp(id, "launch1")) { done = 1; if (!strcmp(js_str(js, "type", ""), "error") || !js_bool(pl, "returnValue", 1)) { const char *e = js_str(js, "error", js_str(pl, "errorText", "")); snprintf(err, ecap, "%s", strstr(e, "not found") || strstr(e, "404") || strstr(e, "exist") ? T("AIOStreams Origin is not on this TV") : T("The TV would not open the app")); } else ok = 1; }
     cJSON_Delete(js); }
   if (!done) snprintf(err, ecap, "%s", T("The TV did not answer"));
   return ok; }
@@ -320,7 +320,7 @@ static int sam_ws_open(int i, const char *ip, const char *tok0, char *err, size_
     double e2 = now_s() + 4; int bad = 0, good = 0; while (now_s() < e2 && !bad && !good) { char *r = ws_next(c, 500, m, sizeof m, &dead); if (dead) break; if (!r) continue; cJSON *js = cJSON_Parse(r); if (!js) continue; const char *ev = js_str(js, "event", "");
       if (!strcmp(ev, "ed.apps.launch")) { int code = (int)js_num(js, "data", 200); const cJSON *d = cJSON_GetObjectItemCaseSensitive(js, "data"); if (cJSON_IsNumber(d)) code = d->valueint; if (code == 200) good = 1; else bad = 1; } cJSON_Delete(js); }
     fprintf(stderr, "[cast] samsung: ws open %s: %s\n", ids[q], good ? "ok" : bad ? "refused" : "no answer"); if (good || !bad) { curl_easy_cleanup(c); return 1; } } /* (no answer is not a no: its app may still be starting) */
-  curl_easy_cleanup(c); snprintf(err, ecap, "%s", T("Stremio Origin is not on this TV")); return 0; }
+  curl_easy_cleanup(c); snprintf(err, ecap, "%s", T("AIOStreams Origin is not on this TV")); return 0; }
 /* ---- one tap on a TV: our app answers -> connect; else LG reachable -> open the app -> connect; else wake it ->
    open the app -> connect. Each step one short line on its card ---- */
 typedef struct { int i; char ip[48], key[128], mac[24]; int kind; } Job;
@@ -359,7 +359,7 @@ static void *flow_thread(void *a) { Job *j = a; Rx r; char err[160] = "";
       while (now_s() < end && rc < 0) { if (now_s() > nextW) { for (int k = 0; k < 3; k++) { wol(j->mac, j->ip); usleep(330000); } nextW = now_s() + 4; } if (rx_probe(j->ip, 600, &r)) { pplat_multicast(0); goto found; } rc = pplat_atv_open(j->ip, "stremioorigin://open?cast=1"); }
       pplat_multicast(0); }
     if (rc == 1) { /* this phone not known to it yet: the TV shows a code */
-      if (pplat_atv_pair_start(j->ip, "Stremio Origin") != 0) { set_state(j->i, S_FAIL, T("Open Stremio Origin on this TV first")); goto out; }
+      if (pplat_atv_pair_start(j->ip, "AIOStreams Origin") != 0) { set_state(j->i, S_FAIL, T("Open AIOStreams Origin on this TV first")); goto out; }
       pthread_mutex_lock(&mu); atvCode[0] = 0; atvCodeSet = 0; atvWrong = 0; atvCodeWait = 1; pthread_mutex_unlock(&mu); set_state(j->i, S_PIN, NULL);
       double end = now_s() + 120; int done = 0;
       while (now_s() < end && !done) { usleep(100000); pthread_mutex_lock(&mu); int go = atvCodeSet, still = atvCodeWait; char code[8]; snprintf(code, sizeof code, "%s", atvCode); pthread_mutex_unlock(&mu);
@@ -370,11 +370,11 @@ static void *flow_thread(void *a) { Job *j = a; Rx r; char err[160] = "";
       pthread_mutex_lock(&mu); atvCodeWait = 0; pthread_mutex_unlock(&mu); pplat_atv_pair_close();
       if (!done) { set_state(j->i, S_FAIL, T("Not paired")); goto out; }
       set_state(j->i, S_OPENING, NULL); rc = pplat_atv_open(j->ip, "stremioorigin://open?cast=1"); }
-    if (rc != 0) { set_state(j->i, S_FAIL, T("Open Stremio Origin on this TV first")); goto out; }
+    if (rc != 0) { set_state(j->i, S_FAIL, T("Open AIOStreams Origin on this TV first")); goto out; }
     double end = now_s() + 20; /* the app starting: until it answers */
     while (now_s() < end) if (rx_probe(j->ip, 1000, &r)) goto found;
-    set_state(j->i, S_FAIL, T("Install Stremio Origin on this TV")); goto out; }
-  set_state(j->i, S_FAIL, T("Stremio Origin is not open on this TV")); goto out;
+    set_state(j->i, S_FAIL, T("Install AIOStreams Origin on this TV")); goto out; }
+  set_state(j->i, S_FAIL, T("AIOStreams Origin is not open on this TV")); goto out;
 found:
   set_state(j->i, S_CONNECTING, NULL); pthread_mutex_lock(&mu); flowRx = r; flowRxSet = 1; flowFor = j->i; pthread_mutex_unlock(&mu);
 out:
