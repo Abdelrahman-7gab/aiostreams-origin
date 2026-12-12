@@ -484,7 +484,7 @@ Screen phSearch = { q_enter, q_leave, q_key, q_tick, q_draw, q_focused, NULL, q_
 enum { GS_ADDR, GS_SIGNIN, GS_WHO, GS_SECRET, GS_IPTV }; /* GS_IPTV: the Bundled IPTV build's provider (Settings > IPTV), as the TVs' screens/login.c ST_IPTV */
 enum { GJ_FIND, GJ_QC_START, GJ_QC_POLL, GJ_QC_FINISH, GJ_SIGNIN, GJ_PROFILES, GJ_SWITCH };
 typedef struct { int gen, kind, rc, qcOn, nusers; AioSession s; AioErr e; AioQuickConnect qc; AioUser *users; char a[512], b[300]; } GJob;
-static struct { int st, gen, field, busy, errF, qcOn, qcDead, nprof, sel, switching, keyed; double errAt, qcNext; char err[200], addr[512], user[256], pass[256], secret[256], info[200]; int iptv;
+static struct { int st, gen, field, busy, errF, qcOn, qcDead, nprof, sel, switching, keyed; double errAt, qcNext; char err[200], addr[512], user[256], pass[256], secret[256], info[200]; int iptv, loaded;
 #if SB_IPTV
   IptvConf ic;
 #endif
@@ -545,7 +545,7 @@ static void iptv_info_set(int lv, int vod, int ser) { char a[16], b[16], c[16]; 
   snprintf(G.info, sizeof G.info, "%s \xc2\xb7 %s \xc2\xb7 %s", T1("{n} channels", "n", a), T1("{n} films", "n", b), T1("{n} series", "n", c)); }
 static void iptv_tested(int ok, int lv, int vod, int ser, const char *err, void *ud) {
   if ((int)(intptr_t)ud != G.gen || SCR != SCR_LOGIN || G.st != GS_IPTV) return; G.busy = 0;
-  if (ok) { iptv_info_set(lv, vod, ser); G.err[0] = 0; pplat_haptic_k(HK_POP, 1); fprintf(stderr, "[login] IPTV test: %d channels, %d films, %d series\n", lv, vod, ser); }
+  if (ok) { iptv_info_set(lv, vod, ser); { char t[200]; snprintf(t, sizeof t, "%s \xc2\xb7 %s", T("Loaded"), G.info); snprintf(G.info, sizeof G.info, "%s", t); } G.loaded = 1; G.err[0] = 0; pplat_haptic_k(HK_POP, 1); fprintf(stderr, "[login] IPTV test: %d channels, %d films, %d series\n", lv, vod, ser); }
   else { G.info[0] = 0; g_error(3, T(err && *err ? err : "Could not reach the provider.")); fprintf(stderr, "[login] IPTV test failed\n"); } }
 void login_iptv(void) { G.iptv = 1; app_go(SCR_LOGIN, NULL, 1); } /* Settings > IPTV: the provider's page */
 static void iptv_act(int a, int b) { (void)b; if (G.busy) return; G.err[0] = 0; phone_keyboard(0);
@@ -558,11 +558,12 @@ static void go_act(int a, int b) { (void)a; (void)b; if (G.busy) return; G.err[0
   if (G.st == GS_ADDR) { if (!G.addr[0]) { g_error(0, T("Enter your server's address")); return; } phone_keyboard(0); g_start(GJ_FIND, G.addr, NULL); return; }
   if (G.st == GS_SIGNIN) { if (!G.user[0]) { g_error(0, T("Enter your user name")); return; } phone_keyboard(0); g_start(GJ_SIGNIN, G.user, G.pass); return; }
 #if SB_IPTV
+  if (G.st == GS_IPTV && G.loaded) { G.iptv = 0; G.loaded = 0; memset(&G.ic, 0, sizeof G.ic); G.gen++; app_go(SCR_HOME, NULL, 1); return; } /* (loaded: on to Home, its IPTV rows there) */
   if (G.st == GS_IPTV) { if (G.ic.type == IPTV_M3U ? !G.ic.url[0] : !G.ic.server[0]) { g_error(0, T("Enter the provider's address")); return; }
     phone_keyboard(0); G.busy = 1; G.info[0] = 0; iptv_save_test(&G.ic, iptv_tested, (void *)(intptr_t)G.gen); return; }
 #endif
   if (G.st == GS_SECRET) { if (!G.secret[0]) { g_error(1, !strcmp(G.prof[G.sel].needs, "pin") ? T("Enter the PIN") : T("Enter the password")); return; } phone_keyboard(0); g_start(GJ_SWITCH, G.prof[G.sel].id, G.secret); } }
-static void g_changed(void) { if (G.err[0] && (G.errF == G.field || G.errF == 3)) G.err[0] = 0; } /* (typing again: the error goes) */
+static void g_changed(void) { G.loaded = 0; if (G.err[0] && (G.errF == G.field || G.errF == 3)) G.err[0] = 0; } /* (typing again: the error goes) */
 /* the two fields' editors, bound to what each step types */
 static char *g_slot(int i, size_t *cap, int *kind) { *kind = TED_EMAIL; /* (the email kind: no corrections; '.', '/' and '@' at hand) */
 #define SL(b, k) do { *cap = sizeof b; *kind = k; return b; } while (0)
@@ -633,22 +634,26 @@ static void g_face(const AioUser *u, float cx, float cy, float d, int foc, float
   gfx_shadow(cx - dd / 2, cy - dd / 2 + 10, dd, dd, dd / 2, 30, BLACK_A(110));
   if (tx) gfx_image(tx, cx - dd / 2, cy - dd / 2, dd, dd, dd / 2, WHITE_A(255), 0, 0, 1, 1); else face_draw(hh, (int)(hh >> 8) % FACE_PALETTES, cx, cy, dd, NULL, 1);
   if (foc) gfx_ring(cx - dd / 2 - 8, cy - dd / 2 - 8, dd + 16, dd + 16, dd / 2 + 8, 4, WHITE_A(230)); }
+/* the profiles' grid: every face on the screen above "Another server" (no scrolling), from the top it starts at */
+static void who_grid(float W, float y, int *cols, int *rows, float *cw, float *d, float *rowH) {
+  *cols = G.nprof > 4 && SB_W > SB_H ? 4 : G.nprof == 1 ? 1 : G.nprof > 4 ? 3 : 2; *rows = (G.nprof + *cols - 1) / *cols; *cw = (W - (*cols - 1) * 40) / *cols;
+  float avail = SB_H - INS_B - 60 - 36 - 40 - y; *d = fmaxf(fminf(fminf(*cw * 0.82f, 300), avail / *rows - 120), 96); *rowH = *d + 120; }
 static void g_draw(void) {
   float t = (float)(app_now() - gT0), in = ease_apply(EASE_OUT, t / 0.7f);
   gfx_rect(0, 0, SB_W, SB_H, RGB(0, 0, 0)); /* AIOStreams' black, as the TVs' sign-in */
   ph_glass_grab_liquid();
   int typing = SDL_IsTextInputActive() || phone_keyboard_on(); float X = PAD + 8, W = SB_W - 2 * X;
   if (typing) hit_act(0, 0, SB_W, SB_H, kb_off_act, 0, 0); /* a tap outside the fields: the keyboard goes */
-  float kb = clampf(KB_H / (SB_H * 0.3f), 0, 1), y = INS_T + SB_H * 0.08f * (1 - kb) + 24 * kb;
+  float kb = clampf(KB_H / (SB_H * 0.3f), 0, 1), y = INS_T + SB_H * 0.04f * (1 - kb) + 24 * kb;
   gfx_opacity_push(in);
   /* the mark: AIOStreams' logo and ORIGIN on a bubble of the bar's liquid glass */
   { float h = 92, ic = 56, tw = text_width("ORIGIN", 30, 800, 12), w = 30 + ic + 18 + tw + 30 - 12, x = X - 6; gfx_offset_push(0, 16 * (1 - in));
     ph_liquid_bubble(x, y, w, h, h / 2, 0); { static char u[1100]; if (!u[0]) snprintf(u, sizeof u, "file://%s/splashicon.png", plat_asset_dir()); float asp; GLuint tx = img_get(u, 400, 400, &asp); if (!tx) img_urgent(u, 400, 400); else gfx_image(tx, x + 30, y + (h - ic) / 2, ic, ic, 0, WHITE_A(255), 0, 0, 1, 1); }
-    text_draw("ORIGIN", x + 30 + ic + 18, y + h / 2 - text_line_height(30) / 2.0f, 30, 800, WHITE_A(250), 12, 0, ALIGN_LEFT); gfx_offset_pop(); y += h + SB_H * 0.06f * (1 - kb) + 36 * kb;
+    text_draw("ORIGIN", x + 30 + ic + 18, y + h / 2 - text_line_height(30) / 2.0f, 30, 800, WHITE_A(250), 12, 0, ALIGN_LEFT); gfx_offset_pop(); y += h + SB_H * 0.025f * (1 - kb) + 28 * kb;
     if (KB_H > 0) { float need = 96 + 84 + 108 + 128 + 84 + (G.err[0] ? 60 : 0), over = y + need - (SB_H - KB_H - 24); if (over > 0) y -= over; } } /* the rest above the keyboard */
   const char *title = G.st == GS_IPTV ? "IPTV" : G.st == GS_WHO ? T("Who's watching?") : T("Sign in"), *sub = G.st == GS_IPTV ? T("Your provider's lists, fetched by this device") : G.st == GS_ADDR ? T("Connect to your AIOStreams server") : G.st == GS_SIGNIN ? T("Use Quick Connect, or your user name and password") : G.st == GS_WHO ? "" : G.prof && G.sel < G.nprof ? G.prof[G.sel].name : "";
   { float k = ease_apply(EASE_OUT, (t - 0.08f) / 0.7f); gfx_offset_push(0, 22 * (1 - k));
-    if (G.st == GS_WHO) { y += SB_H * 0.04f; text_draw(title, SB_W / 2, y, 64, 800, WHITE_A(255), -1.5f, W, ALIGN_CENTER); y += 140; }
+    if (G.st == GS_WHO) { int c_, r_; float cw_, d_, rh_; who_grid(W, y + 128, &c_, &r_, &cw_, &d_, &rh_); y += fmaxf(8, (SB_H - INS_B - 60 - 36 - 40 - y - 128 - r_ * rh_) * 0.4f); text_draw(title, SB_W / 2, y, 64, 800, WHITE_A(255), -1.5f, W, ALIGN_CENTER); y += 128; }
     else { text_draw(title, X, y, 76, 800, WHITE_A(255), -2.2f, W, ALIGN_START); y += 96;
       text_draw_wrapped(sub, X, y, W, 2, F_BODY, 500, TXT2, 0, ALIGN_START, text_line_height(F_BODY) + 6); y += 92; }
     gfx_offset_pop(); }
@@ -663,7 +668,7 @@ static void g_draw(void) {
       { const char *o = T("or with a password"); float ow = text_width(o, F_SMALL, 600, 0), ly = y + text_line_height(F_SMALL) / 2.0f; gfx_rect(X, ly, (W - ow) / 2 - 24, 1, WHITE_A(40)); gfx_rect(X + (W + ow) / 2 + 24, ly, (W - ow) / 2 - 24, 1, WHITE_A(40));
         text_draw(o, X + W / 2, y, F_SMALL, 600, TXT3, 0, 0, ALIGN_CENTER); y += 64; } }
     if (G.st == GS_WHO) { /* the profiles: a row each, tapped to watch as it */
-      int cols = G.nprof > 4 && SB_W > SB_H ? 4 : G.nprof == 1 ? 1 : G.nprof > 4 && SB_W > 1400 ? 3 : 2; float gap = 48, cw = (W - (cols - 1) * gap) / cols, d = fminf(cw * 0.78f, 300), rowH = d + 140;
+      int cols, rows; float gap = 40, cw, d, rowH; who_grid(W, y, &cols, &rows, &cw, &d, &rowH);
       for (int i = 0; i < G.nprof; i++) { int c = i % cols, rw = i / cols, inRow = G.nprof - rw * cols < cols ? G.nprof - rw * cols : cols; float rowW = inRow * cw + (inRow - 1) * gap;
         float fx = SB_W / 2 - rowW / 2 + c * (cw + gap) + cw / 2, fy = y + rw * rowH, pk = press_k(fx - cw / 2, fy, cw, rowH - 20);
         g_face(&G.prof[i], fx, fy + d / 2, d, i == G.sel && G.keyed, pk);
@@ -679,9 +684,9 @@ static void g_draw(void) {
         g_link(X, y - 20, m3u ? T("M3U playlist \xc2\xb7 switch to Xtream Codes") : T("Xtream Codes \xc2\xb7 switch to M3U"), F_SMALL, ALIGN_START, iptv_act, 0); y += 56;
         for (int i = 0; i < (m3u ? 2 : 3); i++) { g_field(X, y, W, hs[i], typing && G.field == i, i == 2, i); y += 84; if (G.err[0] && G.errF == i) g_err_line(X, y + 12, W); y += rm[i]; }
         if (G.info[0]) { text_draw_wrapped(G.info, X, y - 8, W, 2, F_SMALL, 600, TXT2, 0, ALIGN_START, text_line_height(F_SMALL) + 4); y += 2 * (text_line_height(F_SMALL) + 4) + 8; }
-        g_button(X, W, y, m3u ? G.ic.url[0] != 0 : G.ic.server[0] != 0, T("Save and test"));
-        { IptvConf c; int has = iptv_conf_get(&c); memset(&c, 0, sizeof c); if (has && !typing) { g_link(X, y + 12, T("Refresh"), F_SMALL, ALIGN_START, iptv_act, 1); g_link(X + 200, y + 12, T("Remove"), F_SMALL, ALIGN_START, iptv_act, 2); } }
-        if (G.err[0] && G.errF == 3) g_err_line(X, y + 84 + 24, W); }
+        g_button(X, W, y, G.loaded || (m3u ? G.ic.url[0] != 0 : G.ic.server[0] != 0), G.loaded ? T("Go to Home") : T("Save and test")); y += 96;
+        if (G.err[0] && G.errF == 3) { g_err_line(X, y + 24, W); y += 60; }
+        { IptvConf c; int has = iptv_conf_get(&c); memset(&c, 0, sizeof c); if (has && !typing && !G.busy) { y += 36; g_link(X, y, T("Refresh the lists"), F_SMALL, ALIGN_START, iptv_act, 1); g_link(X + W, y, T("Remove IPTV"), F_SMALL, ALIGN_END, iptv_act, 2); } } }
       else {
 #endif
       if (G.st != GS_SECRET) { g_field(X, y, W, G.st == GS_ADDR ? T("aiostreams.example.com") : T("User name"), typing && G.field == 0, 0, 0); y += 84; if (G.err[0] && G.errF == 0) g_err_line(X, y + 12, W); y += rm[0];
