@@ -304,3 +304,7 @@ int video_draws_pictures(void) { return 1; }
 /* the TV's link kept while the app is out of sight (cast.c: on while linked, off after 20 min with nothing playing): the
    cast service stays in the foreground, its notification paused, or Android freezes the app and the TV loses the phone */
 void pplat_cast_link(int on) { JNIEnv *e = env(); jmethodID m = sm(e, "castLink", "(Z)V"); if (m) { (*e)->CallStaticVoidMethod(e, cls(e), m, (jboolean)(on != 0)); if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e); } }
+/* the TVs' text box (platform/plat.h): the phone types through its own fields (TEd, phone_keyboard) */
+void plat_text_begin(const char *cur, int secret) { (void)cur; (void)secret; }
+void plat_text_end(void) {}
+void plat_text_tick(void) {}

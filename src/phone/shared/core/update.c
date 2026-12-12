@@ -30,7 +30,7 @@
 #else
 #define SB_PKG_PREFIX "aiostreams-android-phone_"
 #endif
-#define SB_PKG_TAIL ".apk"
+#define SB_PKG_TAIL "-" SB_ABI ".apk" /* one APK per processor (libVLC is large): aiostreams-android-phone_<x.y.z>-arm64-v8a.apk */
 #elif defined(SB_ANDROIDTV)
 #if SB_IPTV
 #define SB_PKG_PREFIX "aiostreams-bundled-iptv-androidtv_" /* Android TV, the Bundled IPTV build */

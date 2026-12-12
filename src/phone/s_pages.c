@@ -2,6 +2,9 @@
 #include "platform/plat.h"
 #include "core/aio.h"
 #include "core/aioaddon.h"
+#if SB_IPTV
+#include "core/iptvaddon.h"
+#endif
 #include "core/aioprefs.h"
 #include <stdio.h>
 #include <time.h>
@@ -477,10 +480,14 @@ Screen phSearch = { q_enter, q_leave, q_key, q_tick, q_draw, q_focused, NULL, q_
 
 /* ---- sign-in: AIOStreams (core/aio.h), the steps of the TV's screens/login.c on the phone's page: the server's address,
    then Quick Connect or a user and password, then a profile (and its password or PIN) ---- */
-enum { GS_ADDR, GS_SIGNIN, GS_WHO, GS_SECRET };
+enum { GS_ADDR, GS_SIGNIN, GS_WHO, GS_SECRET, GS_IPTV }; /* GS_IPTV: the Bundled IPTV build's provider (Settings > IPTV), as the TVs' screens/login.c ST_IPTV */
 enum { GJ_FIND, GJ_QC_START, GJ_QC_POLL, GJ_QC_FINISH, GJ_SIGNIN, GJ_PROFILES, GJ_SWITCH };
 typedef struct { int gen, kind, rc, qcOn, nusers; AioSession s; AioErr e; AioQuickConnect qc; AioUser *users; char a[512], b[300]; } GJob;
-static struct { int st, gen, field, busy, errF, qcOn, qcDead, nprof, sel, switching, keyed; double errAt, qcNext; char err[200], addr[512], user[256], pass[256], secret[256]; AioQuickConnect qc; AioSession pend; AioUser *prof; } G; /* errF: where the error shows: 0 under the first field, 1 under the second, 2 under Continue */
+static struct { int st, gen, field, busy, errF, qcOn, qcDead, nprof, sel, switching, keyed; double errAt, qcNext; char err[200], addr[512], user[256], pass[256], secret[256], info[200]; int iptv;
+#if SB_IPTV
+  IptvConf ic;
+#endif
+  AioQuickConnect qc; AioSession pend; AioUser *prof; } G; /* errF: where the error shows: 0..2 under that field, 3 under Continue */
 static void on_lib(int changed, void *ud) { (void)changed; (void)ud; app_refresh_boards(); }
 static void on_addons(int changed, void *ud) { (void)changed; (void)ud; }
 static void on_user(int ok, const char *err, void *ud) { (void)ok; (void)err; (void)ud; }
@@ -497,7 +504,7 @@ static void g_work(void *ud) { GJob *j = ud;
 static void g_done(void *ud);
 static void g_start(int kind, const char *a, const char *b) { GJob *j = calloc(1, sizeof *j); j->gen = G.gen; j->kind = kind; j->s = G.pend; j->qc = G.qc;
   if (a) snprintf(j->a, sizeof j->a, "%s", a); if (b) snprintf(j->b, sizeof j->b, "%s", b); if (kind != GJ_QC_POLL && kind != GJ_QC_START) G.busy = 1; aio_bg(g_work, g_done, j); }
-static void g_go(int st) { G.st = st; G.gen++; G.busy = 0; G.err[0] = 0; G.field = st == GS_SECRET; G.qcNext = 0; }
+static void g_go(int st) { G.st = st; G.gen++; G.busy = 0; G.err[0] = 0; G.info[0] = 0; G.field = st == GS_SECRET; G.qcNext = 0; }
 static void g_finish(const AioSession *s) { memset(G.pass, 0, sizeof G.pass); memset(G.secret, 0, sizeof G.secret);
   if (G.switching) { AIO.token[0] = 0; sb_forget_local(); } /* another profile: the last one's library and kept streams go first */
   AIO = *s; memset(&G.pend, 0, sizeof G.pend); aio_store_save(); aioprefs_pull(); G.switching = 0; G.busy = 0;
@@ -518,13 +525,13 @@ static void g_done(void *ud) { GJob *j = ud;
     case GJ_QC_START: if (j->rc) { G.qcDead = 1; break; } G.qc = j->qc; G.qcNext = app_now() + 3; break;
     case GJ_QC_POLL: if (j->rc) { G.qcDead = 1; break; } G.qc = j->qc;
       if (G.qc.authenticated) { phone_keyboard(0); g_start(GJ_QC_FINISH, NULL, NULL); } else G.qcNext = app_now() + 3; break;
-    case GJ_QC_FINISH: if (j->rc) { G.qcDead = 1; g_error(2, j->e.msg[0] ? j->e.msg : T("Could not sign in.")); break; } G.pend = j->s; G.user[0] = 0; g_start(GJ_PROFILES, NULL, NULL); break;
+    case GJ_QC_FINISH: if (j->rc) { G.qcDead = 1; g_error(3, j->e.msg[0] ? j->e.msg : T("Could not sign in.")); break; } G.pend = j->s; G.user[0] = 0; g_start(GJ_PROFILES, NULL, NULL); break;
     case GJ_SIGNIN:
       if (j->rc == AIO_ERR_PIN) { g_error(1, T("This profile needs its PIN: type your password, then / and the PIN")); break; }
       if (j->rc) { g_error(1, j->e.msg[0] ? j->e.msg : T("Could not sign in.")); break; }
       G.pend = j->s; g_start(GJ_PROFILES, NULL, NULL); break;
     case GJ_PROFILES:
-      if (j->rc) { if (G.switching) g_error(2, T("Could not load the profiles.")); else g_finish(&G.pend); break; } /* a stock server: the signed-in user stays */
+      if (j->rc) { if (G.switching) g_error(3, T("Could not load the profiles.")); else g_finish(&G.pend); break; } /* a stock server: the signed-in user stays */
       free(G.prof); G.prof = j->users; G.nprof = j->nusers; j->users = NULL;
       if (!G.switching) { if (strchr(G.user, '/') || (G.user[0] && !strcmp(G.user, G.pend.user_name)) || G.nprof == 0) { g_finish(&G.pend); break; }
         if (G.nprof == 1) { if (!strcmp(G.prof[0].id, G.pend.user_id) || G.prof[0].needs[0]) g_finish(&G.pend); else g_start(GJ_SWITCH, G.prof[0].id, ""); break; } }
@@ -532,22 +539,56 @@ static void g_done(void *ud) { GJob *j = ud;
     case GJ_SWITCH: if (j->rc) { g_error(G.st == GS_SECRET ? 1 : 2, j->e.msg[0] ? j->e.msg : T("Could not switch.")); G.secret[0] = 0; break; } g_finish(&j->s); break; }
   free(j->users); free(j); }
 static void g_tick(float dt) { (void)dt; if (G.st == GS_SIGNIN && G.qcOn && !G.qcDead && G.qc.code[0] && G.qcNext > 0 && app_now() >= G.qcNext) { G.qcNext = 0; g_start(GJ_QC_POLL, NULL, NULL); } }
+#if SB_IPTV
+static void iptv_info_set(int lv, int vod, int ser) { char a[16], b[16], c[16]; snprintf(a, sizeof a, "%d", lv); snprintf(b, sizeof b, "%d", vod); snprintf(c, sizeof c, "%d", ser);
+  snprintf(G.info, sizeof G.info, "%s \xc2\xb7 %s \xc2\xb7 %s", T1("{n} channels", "n", a), T1("{n} films", "n", b), T1("{n} series", "n", c)); }
+static void iptv_tested(int ok, int lv, int vod, int ser, const char *err, void *ud) {
+  if ((int)(intptr_t)ud != G.gen || SCR != SCR_LOGIN || G.st != GS_IPTV) return; G.busy = 0;
+  if (ok) { iptv_info_set(lv, vod, ser); G.err[0] = 0; pplat_haptic_k(HK_POP, 1); fprintf(stderr, "[login] IPTV test: %d channels, %d films, %d series\n", lv, vod, ser); }
+  else { G.info[0] = 0; g_error(3, T(err && *err ? err : "Could not reach the provider.")); fprintf(stderr, "[login] IPTV test failed\n"); } }
+void login_iptv(void) { G.iptv = 1; app_go(SCR_LOGIN, NULL, 1); } /* Settings > IPTV: the provider's page */
+static void iptv_act(int a, int b) { (void)b; if (G.busy) return; G.err[0] = 0; phone_keyboard(0);
+  if (a == 0) { G.ic.type = !G.ic.type; G.field = 0; G.info[0] = 0; return; } /* Xtream Codes <-> M3U */
+  if (a == 1) { iptv_refresh(); snprintf(G.info, sizeof G.info, "%s", T("Refreshing the lists\xe2\x80\xa6")); return; }
+  if (a == 2) { iptv_conf_remove(); memset(&G.ic, 0, sizeof G.ic); snprintf(G.info, sizeof G.info, "%s", T("IPTV removed from this device.")); return; } }
+#endif
 /* what Continue does on each step */
 static void go_act(int a, int b) { (void)a; (void)b; if (G.busy) return; G.err[0] = 0;
   if (G.st == GS_ADDR) { if (!G.addr[0]) { g_error(0, T("Enter your server's address")); return; } phone_keyboard(0); g_start(GJ_FIND, G.addr, NULL); return; }
   if (G.st == GS_SIGNIN) { if (!G.user[0]) { g_error(0, T("Enter your user name")); return; } phone_keyboard(0); g_start(GJ_SIGNIN, G.user, G.pass); return; }
+#if SB_IPTV
+  if (G.st == GS_IPTV) { if (G.ic.type == IPTV_M3U ? !G.ic.url[0] : !G.ic.server[0]) { g_error(0, T("Enter the provider's address")); return; }
+    phone_keyboard(0); G.busy = 1; G.info[0] = 0; iptv_save_test(&G.ic, iptv_tested, (void *)(intptr_t)G.gen); return; }
+#endif
   if (G.st == GS_SECRET) { if (!G.secret[0]) { g_error(1, !strcmp(G.prof[G.sel].needs, "pin") ? T("Enter the PIN") : T("Enter the password")); return; } phone_keyboard(0); g_start(GJ_SWITCH, G.prof[G.sel].id, G.secret); } }
-static void g_changed(void) { if (G.err[0] && (G.errF == G.field || G.errF == 2)) G.err[0] = 0; } /* (typing again: the error goes) */
+static void g_changed(void) { if (G.err[0] && (G.errF == G.field || G.errF == 3)) G.err[0] = 0; } /* (typing again: the error goes) */
 /* the two fields' editors, bound to what each step types */
-static TEd gE, gP; static TEd *g_ed(void) { gE.changed = gP.changed = g_changed;
-  char *s0 = G.st == GS_ADDR ? G.addr : G.user; size_t c0 = G.st == GS_ADDR ? sizeof G.addr : sizeof G.user; char *s1 = G.st == GS_SECRET ? G.secret : G.pass; size_t c1 = G.st == GS_SECRET ? sizeof G.secret : sizeof G.pass;
-  if (gE.s != s0) { gE.s = s0; gE.cap = (int)c0; gE.lower = 0; gE.kind = TED_EMAIL; gE.maxCh = 0; ted_reset(&gE); } /* (the email kind: no corrections, '.', '/' and '@' at hand) */
-  if (gP.s != s1) { gP.s = s1; gP.cap = (int)c1; gP.kind = TED_PASS; ted_reset(&gP); }
-  return G.field ? &gP : &gE; }
+static char *g_slot(int i, size_t *cap, int *kind) { *kind = TED_EMAIL; /* (the email kind: no corrections; '.', '/' and '@' at hand) */
+#define SL(b, k) do { *cap = sizeof b; *kind = k; return b; } while (0)
+  switch (G.st) {
+    case GS_ADDR: if (i == 0) SL(G.addr, TED_EMAIL); break;
+    case GS_SIGNIN: if (i == 0) SL(G.user, TED_EMAIL); if (i == 1) SL(G.pass, TED_PASS); break;
+    case GS_SECRET: if (i == 1) SL(G.secret, TED_PASS); break;
+#if SB_IPTV
+    case GS_IPTV: if (G.ic.type == IPTV_M3U) { if (i == 0) SL(G.ic.url, TED_EMAIL); if (i == 1) SL(G.ic.epg, TED_EMAIL); }
+      else { if (i == 0) SL(G.ic.server, TED_EMAIL); if (i == 1) SL(G.ic.user, TED_EMAIL); if (i == 2) SL(G.ic.pass, TED_PASS); } break;
+#endif
+  }
+#undef SL
+  return NULL; }
+static TEd gF[3]; static TEd *g_edi(int i) { size_t cap = 0; int kind; char *b = g_slot(i, &cap, &kind); TEd *e = &gF[i]; e->changed = g_changed;
+  if (b && e->s != b) { e->s = b; e->cap = (int)cap; e->lower = 0; e->kind = kind; e->maxCh = 0; ted_reset(e); } return e; }
+static TEd *g_ed(void) { return g_edi(G.field); }
 static void field2_act(int a, int b) { (void)b; G.field = a; phone_keyboard(1); }
-static void g_text(const char *t) { if (G.err[0] && (G.errF == G.field || G.errF == 2)) G.err[0] = 0; /* typing again: it goes */ ted_insert(g_ed(), t); }
-static Orbs gOrbs; static double gT0;
-static void g_enter(const void *p) { (void)p; bg_clear(); G.busy = 0; memset(&gOrbs, 0, sizeof gOrbs); orbs_place(&gOrbs, 0, 2.2f); gT0 = app_now();
+static void g_text(const char *t) { if (G.err[0] && (G.errF == G.field || G.errF == 3)) G.err[0] = 0; /* typing again: it goes */ ted_insert(g_ed(), t); }
+static double gT0;
+static void g_enter(const void *p) { (void)p; bg_clear(); G.busy = 0; gT0 = app_now();
+#if SB_IPTV
+  if (G.iptv) { g_go(GS_IPTV); int has = iptv_conf_get(&G.ic), lv, vod, ser, st = iptv_counts(&lv, &vod, &ser);
+    if (!has && getenv("AIO_MOCK") && !G.ic.server[0]) { snprintf(G.ic.server, sizeof G.ic.server, "mock.aio"); snprintf(G.ic.user, sizeof G.ic.user, "mock"); snprintf(G.ic.pass, sizeof G.ic.pass, "mock"); } /* (development: the mock's provider typed in) */
+    if (!has) snprintf(G.info, sizeof G.info, "%s", T("Not set up yet.")); else if (st > 0) iptv_info_set(lv, vod, ser); else if (st < 0) snprintf(G.info, sizeof G.info, "%s", T("Refreshing the lists\xe2\x80\xa6"));
+    fprintf(stderr, "[login] the IPTV page (%s)\n", has ? "set up" : "not set up"); return; }
+#endif
   if (G.switching) { G.pend = AIO; g_go(GS_WHO); g_start(GJ_PROFILES, NULL, NULL); return; }
   g_go(GS_ADDR); if (!G.addr[0]) { const char *b = AIO.base, *h = strstr(b, "://"); snprintf(G.addr, sizeof G.addr, "%s", h ? h + 3 : b); } /* (signed in before: its address already there) */
   if (getenv("AIO_MOCK") && !G.addr[0]) snprintf(G.addr, sizeof G.addr, "mock.aio"); }
@@ -567,7 +608,7 @@ static float g_err_line(float x, float y, float w) { float k = ease_apply(EASE_O
 static void g_field(float x, float y, float w, const char *hint, int focused, int secret, int idx) {
   int bad = G.err[0] && G.errF == idx; float st = (float)(app_now() - G.errAt), sh = bad && st < 0.45f ? sinf(st * 46) * 12 * (1 - st / 0.45f) : 0; /* a little shake where it went wrong */
   gfx_offset_push(sh, 0); float h = 84;
-  g_ed(); if (ted_field(idx ? &gP : &gE, x, y, w, h, F_BODY + 2, 500, TXT, hint, WHITE_A(110), focused, secret)) field2_act(idx, 0);
+  if (ted_field(g_edi(idx), x, y, w, h, F_BODY + 2, 500, TXT, hint, WHITE_A(110), focused, secret)) field2_act(idx, 0);
   gfx_rect(x, y + h - 2, w, 2, WHITE_A(40)); if (bad) gfx_rect(x, y + h - 2, w, 2, RGB(0xff, 0x8a, 0x80)); else if (focused) gfx_rect(x, y + h - 2, w, 2, ACC2);
   gfx_offset_pop(); }
 /* words you can tap, quiet */
@@ -585,8 +626,7 @@ static void g_button(float X, float W, float y, int ok, const char *label) {
   gfx_scale_pop(); hit_act(x, y, w, h, go_act, 0, 0); }
 static void g_draw(void) {
   float t = (float)(app_now() - gT0), in = ease_apply(EASE_OUT, t / 0.7f);
-  gfx_rect(0, 0, SB_W, SB_H, PAGE);
-  { orbs_step(&gOrbs, app_dt(), 0, 1, 2.2f); Orbs w = gOrbs; for (int i = 0; i < 2; i++) { float ph = i * 2.1f; w.p[i][0] += sinf(t * 0.55f + ph) * SB_W * 0.07f; w.p[i][1] += cosf(t * 0.43f + ph * 1.3f) * SB_H * 0.05f; } orbs_draw(&w, 1); } /* the start screen's glows, drifting on */
+  gfx_rect(0, 0, SB_W, SB_H, RGB(0, 0, 0)); /* AIOStreams' black, as the TVs' sign-in */
   ph_glass_grab_liquid();
   int typing = SDL_IsTextInputActive() || phone_keyboard_on(); float X = PAD + 8, W = SB_W - 2 * X;
   if (typing) hit_act(0, 0, SB_W, SB_H, kb_off_act, 0, 0); /* a tap outside the fields: the keyboard goes */
@@ -597,7 +637,7 @@ static void g_draw(void) {
     ph_liquid_bubble(x, y, w, h, h / 2, 0); { static char u[1100]; if (!u[0]) snprintf(u, sizeof u, "file://%s/splashicon.png", plat_asset_dir()); float asp; GLuint tx = img_get(u, 400, 400, &asp); if (!tx) img_urgent(u, 400, 400); else gfx_image(tx, x + 30, y + (h - ic) / 2, ic, ic, 0, WHITE_A(255), 0, 0, 1, 1); }
     text_draw("ORIGIN", x + 30 + ic + 18, y + h / 2 - text_line_height(30) / 2.0f, 30, 800, WHITE_A(250), 12, 0, ALIGN_LEFT); gfx_offset_pop(); y += h + SB_H * 0.06f * (1 - kb) + 36 * kb;
     if (KB_H > 0) { float need = 96 + 84 + 108 + 128 + 84 + (G.err[0] ? 60 : 0), over = y + need - (SB_H - KB_H - 24); if (over > 0) y -= over; } } /* the rest above the keyboard */
-  const char *title = G.st == GS_WHO ? T("Who's watching?") : T("Sign in"), *sub = G.st == GS_ADDR ? T("Your AIOStreams server's address") : G.st == GS_SIGNIN ? T("Quick Connect, or user name and password") : G.st == GS_WHO ? T("Pick a profile") : G.prof && G.sel < G.nprof ? G.prof[G.sel].name : "";
+  const char *title = G.st == GS_IPTV ? "IPTV" : G.st == GS_WHO ? T("Who's watching?") : T("Sign in"), *sub = G.st == GS_IPTV ? T("Your provider's lists, fetched by this device") : G.st == GS_ADDR ? T("Your AIOStreams server's address") : G.st == GS_SIGNIN ? T("Quick Connect, or user name and password") : G.st == GS_WHO ? T("Pick a profile") : G.prof && G.sel < G.nprof ? G.prof[G.sel].name : "";
   { float k = ease_apply(EASE_OUT, (t - 0.08f) / 0.7f); gfx_offset_push(0, 22 * (1 - k));
     text_draw(title, X, y, 76, 800, WHITE_A(255), -2.2f, W, ALIGN_START); y += 96;
     text_draw(sub, X, y, F_BODY, 500, TXT2, 0, W, ALIGN_START); y += 84; gfx_offset_pop(); }
@@ -614,25 +654,42 @@ static void g_draw(void) {
         if (G.prof[i].needs[0]) text_draw(!strcmp(G.prof[i].needs, "pin") ? T("PIN") : T("Password"), X + W - 40, y + h / 2 - text_line_height(F_SMALL) / 2.0f, F_SMALL, 600, TXT2, 0, 0, ALIGN_END);
         hit_act(X, y, W, h, who_act, i, 0); y += h + 20; }
       if (G.busy) spinner(X + W / 2, y + 40, 16); if (G.err[0]) g_err_line(X, y + 12, W); }
-    else { static float rm[2] = { 24, 44 }; float er = 12 + text_line_height(F_SMALL) + 4 + 14; /* the room under a field opens for its error, smoothly */
-      for (int i = 0; i < 2; i++) { float tg = G.err[0] && G.errF == i ? er + (i ? 20 : 0) : (i ? 44 : 24); rm[i] += (tg - rm[i]) * clampf(phDt * 16, 0, 1); }
+    else { static float rm[3] = { 24, 24, 44 }; float er = 12 + text_line_height(F_SMALL) + 4 + 14; /* the room under a field opens for its error, smoothly */
+      for (int i = 0; i < 3; i++) { float tg = G.err[0] && G.errF == i ? er + 20 : 24; rm[i] += (tg - rm[i]) * clampf(phDt * 16, 0, 1); }
+#if SB_IPTV
+      if (G.st == GS_IPTV) { int m3u = G.ic.type == IPTV_M3U; const char *hs[3] = { m3u ? T("Playlist address (M3U)") : T("Server address"), m3u ? T("Guide address (EPG, optional)") : T("User name"), T("Password") };
+        g_link(X, y - 20, m3u ? T("M3U playlist \xc2\xb7 switch to Xtream Codes") : T("Xtream Codes \xc2\xb7 switch to M3U"), F_SMALL, ALIGN_START, iptv_act, 0); y += 56;
+        for (int i = 0; i < (m3u ? 2 : 3); i++) { g_field(X, y, W, hs[i], typing && G.field == i, i == 2, i); y += 84; if (G.err[0] && G.errF == i) g_err_line(X, y + 12, W); y += rm[i]; }
+        if (G.info[0]) { text_draw_wrapped(G.info, X, y - 8, W, 2, F_SMALL, 600, TXT2, 0, ALIGN_START, text_line_height(F_SMALL) + 4); y += 2 * (text_line_height(F_SMALL) + 4) + 8; }
+        g_button(X, W, y, m3u ? G.ic.url[0] != 0 : G.ic.server[0] != 0, T("Save and test"));
+        { IptvConf c; int has = iptv_conf_get(&c); memset(&c, 0, sizeof c); if (has && !typing) { g_link(X, y + 12, T("Refresh"), F_SMALL, ALIGN_START, iptv_act, 1); g_link(X + 200, y + 12, T("Remove"), F_SMALL, ALIGN_START, iptv_act, 2); } }
+        if (G.err[0] && G.errF == 3) g_err_line(X, y + 84 + 24, W); }
+      else {
+#endif
       if (G.st != GS_SECRET) { g_field(X, y, W, G.st == GS_ADDR ? T("Server address") : T("User name"), typing && G.field == 0, 0, 0); y += 84; if (G.err[0] && G.errF == 0) g_err_line(X, y + 12, W); y += rm[0]; }
       if (G.st != GS_ADDR) { g_field(X, y, W, G.st == GS_SECRET && !strcmp(G.prof[G.sel].needs, "pin") ? T("PIN") : T("Password"), typing && G.field == 1, 1, 1); y += 84; if (G.err[0] && G.errF == 1) g_err_line(X, y + 12, W); y += rm[1]; }
       g_button(X, W, y, G.st == GS_ADDR ? G.addr[0] != 0 : G.st == GS_SIGNIN ? G.user[0] != 0 : G.secret[0] != 0, G.st == GS_ADDR ? T("Connect") : T("Continue"));
-      if (G.err[0] && G.errF == 2) g_err_line(X, y + 84 + 24, W); }
+      if (G.err[0] && G.errF == 3) g_err_line(X, y + 84 + 24, W);
+#if SB_IPTV
+      }
+#endif
+      }
     gfx_offset_pop(); }
-  if (!typing && G.st != GS_ADDR && !G.switching) { float ly = SB_H - INS_B - 60 - 36; gfx_rect(X, ly - 22, W, 1, WHITE_A(22)); g_link(X, ly, T("Another server"), F_SMALL, ALIGN_START, link_act, 0); }
+  if (!typing && G.st != GS_ADDR && G.st != GS_IPTV && !G.switching) { float ly = SB_H - INS_B - 60 - 36; gfx_rect(X, ly - 22, W, 1, WHITE_A(22)); g_link(X, ly, T("Another server"), F_SMALL, ALIGN_START, link_act, 0); }
   gfx_opacity_pop();
 }
 static int g_back(void) { /* a step back: the address is the first step (Back there leaves the app) */
+#if SB_IPTV
+  if (G.iptv) { G.iptv = 0; memset(&G.ic, 0, sizeof G.ic); G.gen++; app_go(SCR_SET, NULL, 1); return 1; }
+#endif
   if (G.st == GS_SECRET) { g_go(GS_WHO); return 1; }
   if (G.switching) { G.switching = 0; G.gen++; app_go(SCR_SET, NULL, 1); return 1; }
   if (G.st != GS_ADDR) { g_go(GS_ADDR); return 1; } return 0; }
-static int g_key(int k) { char *f = G.field ? gP.s : gE.s;
+static int g_key(int k) { char *f = g_ed()->s;
   if (SDL_IsTextInputActive() && ted_key(g_ed(), k)) return 1;
   if (k == K_BACK) { if (SDL_IsTextInputActive()) { if (f && f[0]) ted_backspace(g_ed()); else phone_keyboard(0); return 1; } if (phone_keyboard_on()) { phone_keyboard(0); return 1; } if (G.busy) { G.gen++; G.busy = 0; return 1; } if (!g_back()) app_quit(); return 1; }
   if (G.st == GS_WHO && G.nprof) { if (k == K_UP || k == K_DOWN) { G.keyed = 1; G.sel = (G.sel + (k == K_DOWN ? 1 : G.nprof - 1)) % G.nprof; return 1; } if (k == K_OK) { who_act(G.sel, 0); return 1; } } /* (a keyboard's arrows) */
-  if (k == K_OK) { if ((SDL_IsTextInputActive() || phone_keyboard_on()) && G.st == GS_SIGNIN && !G.field) { G.field = 1; return 1; } go_act(0, 0); return 1; } return 0; } /* (the user name's Next: on to the password) */
+  if (k == K_OK) { if (SDL_IsTextInputActive() || phone_keyboard_on()) { size_t c; int kd; if (G.field < 2 && G.st != GS_ADDR && g_slot(G.field + 1, &c, &kd)) { G.field++; return 1; } } go_act(0, 0); return 1; } return 0; } /* (the user name's Next: on to the password) */
 Screen phLogin = { g_enter, NULL, g_key, g_tick, g_draw, NULL, NULL, g_text, NULL };
 
 /* ---- Search as a layer: it fades in over the page you are on, the keyboard comes up with it, Back fades it away ---- */

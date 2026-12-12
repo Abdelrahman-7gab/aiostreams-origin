@@ -16,12 +16,12 @@ PRIV="$HOME/origin-build"; ASDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"; ND
 OPT="-O2 -gline-tables-only -fno-strict-aliasing -ffunction-sections -fdata-sections -ffile-prefix-map=$ROOT=/app"   # (line tables: a crash or a freeze named to the file and line, from the kept unstripped copy; the shipped library is stripped)
 case "$T" in
   mac) MACSDL="${MACSDL:-$(brew --prefix sdl2 2>/dev/null || dirname "$(dirname "$(command -v sdl2-config)")")}"; CC=cc; CXX=c++; AR=ar
-    TFLAGS="-DSB_MAC=1 -I$MACSDL/include -I$MACSDL/include/SDL2"; LIBS="$($MACSDL/bin/sdl2-config --libs) -Wl,-framework,OpenGL -Wl,-framework,AVFoundation -Wl,-framework,CoreMedia -Wl,-framework,CoreVideo -Wl,-framework,Foundation -Wl,-framework,QuartzCore -lcurl -liconv -lz"   # (AVFoundation: the preview plays the streams)
+    TFLAGS="-DSB_MAC=1 -DSB_ABI=\"mac\" -I$MACSDL/include -I$MACSDL/include/SDL2"; LIBS="$($MACSDL/bin/sdl2-config --libs) -Wl,-framework,OpenGL -Wl,-framework,AVFoundation -Wl,-framework,CoreMedia -Wl,-framework,CoreVideo -Wl,-framework,Foundation -Wl,-framework,QuartzCore -lcurl -liconv -lz"   # (AVFoundation: the preview plays the streams)
     PLATSRC="$ROOT/src/platform/mac/plat_mac.c $ROOT/src/platform/mac/mem_mac.c $ROOT/src/platform/mac/video_mac.c $ROOT/src/platform/mac/video_mac_av.m $ROOT/src/phone/mac/pplat_mac.c" ;;
   arm64-v8a|armeabi-v7a) TRIPLE=$([ "$T" = arm64-v8a ] && echo aarch64-linux-android$API || echo armv7a-linux-androideabi$API)
     BIN="$NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin"; CC="$BIN/clang --target=$TRIPLE -fPIC"; CXX="$BIN/clang++ --target=$TRIPLE -fPIC"; AR="$BIN/llvm-ar"
     D="$ROOT/build/atv-$T/deps"; [ -f "$D/lib/libcurl.so" ] || { echo "run tools/androidtv/build-deps.sh $T first (the phone uses the same SDL2 and curl)"; exit 1; }
-    TFLAGS="-DSB_ANDROID=1 -I$D/include"; LIBS="-L$D/lib -lSDL2 -lcurl -lGLESv2 -lEGL -llog -landroid -lz -lm -ldl -static-libstdc++"
+    TFLAGS="-DSB_ANDROID=1 -I$D/include -DSB_ABI=\"$T\""; LIBS="-L$D/lib -lSDL2 -lcurl -lGLESv2 -lEGL -llog -landroid -lz -lm -ldl -static-libstdc++"
     PLATSRC="$ROOT/src/phone/android/plat_phone_android.c" ;;   # (updates: stremio-origin-phone-<x.y.z>-<abi>.apk from the stremio-origin/android-phone releases, the name tools/phone/apk.sh gives)
   *) echo "unknown target $T"; exit 1 ;;
 esac

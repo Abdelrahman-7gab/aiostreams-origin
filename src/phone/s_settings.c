@@ -2,6 +2,14 @@
    (version, updates, what's new, the log code). The same keys the TV changes, so an account's phone and TV agree
    where the setting is the account's; the rest is this phone's. */
 void board_invalidate(void); /* (the phone's Home: rows built again on its next visit) */
+#ifndef SB_IPTV
+#define SB_IPTV 0
+#endif
+#include "core/aio.h"
+#include "core/aioaddon.h"
+#if SB_IPTV
+#include "core/iptvaddon.h"
+#endif
 #include "core/traktrows.h"
 #include "core/traktwatch.h"
 #include "core/prevspike.h"
@@ -101,7 +109,7 @@ static float row_base(float y, const char *icon, uint32_t tint, const char *labe
 static void nav_row(float y, const char *icon, uint32_t tint, const char *label, const char *sub, int page) { rres = 80; row_base(y, icon, tint, label, sub, RH); icon_draw("ph_chev", gx + gw - 26 - 32, y + RH / 2 - 16, 32, WHITE_A(100)); hit_act(gx, y, gw, RH, page_act, page, 0); }
 /* a switch: the key holds "true" / "false" */
 static const char *swKeys[16]; static int nsw;
-static void sw_act(int i, int b) { (void)b; const char *k = swKeys[i]; int def = strcmp(k, "nerdStats") != 0 && strcmp(k, "dlWifi") != 0 && strcmp(k, "seekPreviewsTorrent") != 0; /* (the ones off unless switched on) */ store_set(k, store_bool(k, def) ? "false" : "true"); if (!strcmp(k, "accent")) accent_apply(); if (!strcmp(k, "dlHdr")) store_set("dlQuality", "custom");
+static void sw_act(int i, int b) { (void)b; const char *k = swKeys[i]; int def = strcmp(k, "nerdStats") != 0 && strcmp(k, "dlWifi") != 0 && strcmp(k, "seekPreviewsTorrent") != 0 && strcmp(k, "autoPlayFirst") != 0; /* (the ones off unless switched on) */ store_set(k, store_bool(k, def) ? "false" : "true"); if (!strcmp(k, "bingeWatch")) store_set("enableNextVideo", store_get(k, "true")); /* (as the TVs' settings: the player reads both, AIOStreams keeps bingeWatch) */ if (!strcmp(k, "accent")) accent_apply(); if (!strcmp(k, "dlHdr")) store_set("dlQuality", "custom");
   if (!strcmp(k, "traktRows") || !strcmp(k, "traktMarks") || !strcmp(k, "traktCw")) board_invalidate(); } /* (Trakt's rows, marks and pauses come and go on Home) */
 static void sw_row(float y, const char *label, const char *sub, const char *key, int def) { rres = 124; row_base(y, NULL, 0, label, sub, RH); switch_draw(gx + gw - 26 - 82, y + RH / 2 - 23, store_bool(key, def)); if (nsw < 16) { swKeys[nsw] = key; hit_act(gx, y, gw, RH, sw_act, nsw, 0); nsw++; } }
 /* a choice among options: a sheet */
@@ -137,7 +145,15 @@ static float act_row(float y, const char *icon, uint32_t tint, const char *label
 static float head(float y, const char *t) { text_draw(t, PAD + 12, y + 10, F_SMALL, 800, TXT3, 0.6f, 0, ALIGN_START); return 54; }
 
 /* ---- the actions ---- */
-static void logout_now(void) { if (sb_signed_in()) sb_logout(); store_flush(); app_go(SCR_LOGIN, NULL, 1); }
+static void so_work(void *ud) { aio_sign_out(ud); } /* (POST /Sessions/Logout off the drawing thread) */
+static void so_done(void *ud) { memset(ud, 0, sizeof(AioSession)); free(ud); }
+static void logout_now(void) { if (AIO.token[0]) { AioSession *c = malloc(sizeof *c); *c = AIO; aio_bg(so_work, so_done, c); AIO.token[0] = 0; aio_store_forget(); } /* (the server's address kept for the next sign-in) */
+  if (sb_signed_in()) sb_logout(); board_invalidate(); store_flush(); app_go(SCR_LOGIN, NULL, 1); }
+static void aio_act(int a, int b) { (void)b; extern void login_switch_profile(void); if (a == 0) login_switch_profile();
+#if SB_IPTV
+  if (a == 1) { extern void login_iptv(void); login_iptv(); }
+#endif
+}
 /* Log out signs the whole account out: with main locked and another profile in use, main's code first (as on the TV) */
 static void logout_act(int a, int b) { (void)a; (void)b; if (profiles_count() > 1 && !profiles_is_main() && profiles_locked(PROF_MAIN)) { fprintf(stderr, "[profiles] Log out: main's code asked first\n"); extern void whos_lock_then(const char *, void (*)(void)); whos_lock_then(PROF_MAIN, logout_now); return; } logout_now(); }
 static void on_sync(int changed, void *ud) { (void)changed; (void)ud; S.syncing = 0; toast(T("Addons updated"), 1800, NULL); }
@@ -537,24 +553,24 @@ static float rows_page(float y) {
 
 static float main_list(float y) {
       const cJSON *u = store_node("user"); int in = sb_signed_in(); (void)u;
-      if (profiles_on()) { const Profile *p = profiles_get(profiles_active()); char nm[64] = ""; if (p) profiles_short(p->name, nm, sizeof nm); grp(y, 1); face_row(y, p, T("Profiles"), nm, page_act, P_PROF); y = grp_end(); } /* (who is watching, first) */
+      if (in) { y += head(y, "AIOStreams"); grp(y, 1 + (SB_IPTV + 0)); /* (who is watching, first: the server's profiles, as at sign-in) */
+        act_row(y, "wn_people", TINT_PURPLE, T("Switch profile"), AIO.user_name, aio_act, 0); y += RH;
+#if SB_IPTV
+        { IptvConf c; int has = iptv_conf_get(&c); memset(&c, 0, sizeof c); act_row(y, "wn_live", TINT_TEAL, "IPTV", has ? T("Set up") : T("Not set up yet"), aio_act, 1); y += RH; }
+#endif
+        y = grp_end(); }
       y += head(y, T("Watch")); grp(y, 2);
-      nav_row(y, "st_play", TINT_GREEN, T("Playback"), T("Best stream, next episode, seek step"), P_PLAY); y += RH;
+      nav_row(y, "st_play", TINT_GREEN, T("Playback"), T("Auto-play, next episode, seek step"), P_PLAY); y += RH;
       nav_row(y, "ph_down", TINT_BLUE, T("Downloads"), NULL, P_DL); y = grp_end();
       y += head(y, T("Screens")); grp(y, 2);
       nav_row(y, "st_look", TINT_PURPLE, T("Appearance"), T("Accent colour"), P_LOOK); y += RH;
       { const char *cur = store_get("uiLang", "auto"); nav_row(y, "st_lang", TINT_TEAL, T("Language"), !strcmp(cur, "auto") ? T("Auto") : i18n_lang_name(cur), P_LANG); } y = grp_end();
-      int sup = welcome_support_url()[0] != 0, gh = welcome_github_url()[0] != 0; y += head(y, T("Account and system")); grp(y, 3);
-      { char n[16]; snprintf(n, sizeof n, "%d", sb_addon_on_count()); nav_row(y, "st_addon", TINT_PINK, T("Addons"), T1("{n} on", "n", n), P_ADDONS); y += RH; }
+      int sup = welcome_support_url()[0] != 0, gh = welcome_github_url()[0] != 0; y += head(y, T("Account and system")); grp(y, 2);
       { int ts = scrobble_state(); nav_row(y, "trakt", RGB(0x64, 0x38, 0xd0), "Trakt", ts == TRAKT_LINKED ? (scrobble_user()[0] ? scrobble_user() : T("Connected")) : NULL, P_TRAKT); y += RH; }
       { const char *av = update_avail(); nav_row(y, "st_about", av ? TINT_GREEN : TINT_GREY, T("About"), av ? T1("Version {v} is available", "v", av) : T("Version, updates, logs and support"), P_ABOUT); if (av) gfx_circle(gx + gw - 26 - 32 - 22, y + RH / 2, 8, RGB(0x34, 0xc7, 0x59)); } /* (a newer version out: its green dot, beside the row that installs it) */
       y = grp_end();
-      { y += head(y, T("Support the project")); grp(y, 1 + sup + gh); /* under About, on the first page, with its own heading */
-        act_row(y, "discord", RGB(0x58, 0x65, 0xf2), T("Join our Discord"), NULL, url_act, 2); y += RH;
-        if (sup) { act_row(y, "ph_heart", TINT_PINK, T("Support on Ko-fi"), NULL, url_act, 0); y += RH; }
-        if (gh) { act_row(y, "ph_star", TINT_GOLD, T("Star on GitHub"), NULL, url_act, 1); y += RH; } y = grp_end(); }
       /* the account at the foot: the address, and on its right the way out (or in) */
-      { grp(y, 1); const char *em = in ? sb_user_email() : T("Not signed in"); float x = gx + 26; icon_draw("st_user", x, y + RH / 2 - 22, 44, WHITE_A(215));
+      { grp(y, 1); char em[700]; if (in) { const char *h = strstr(AIO.base, "://"); snprintf(em, sizeof em, "%s \xc2\xb7 %s", AIO.user_name, h ? h + 3 : AIO.base); } else snprintf(em, sizeof em, "%s", T("Not signed in")); /* (who, on which server) */ float x = gx + 26; icon_draw("st_user", x, y + RH / 2 - 22, 44, WHITE_A(215));
         text_draw(em, x + 70, y + RH / 2 - text_line_height(F_BODY) / 2.0f, F_BODY, 700, TXT, 0, gw - 26 - 80 - 110, ALIGN_START);
         float bx = gx + gw - 26 - 34, by = y + RH / 2, pk = press_k(bx - 40, by - 40, 80, 80); gfx_circle(bx, by, 34, in ? col_alpha(RGB(0xe5, 0x48, 0x48) | 0xff000000u, 0.2f + 0.2f * pk) : col_alpha(ACC, 0.35f + 0.2f * pk));
         icon_draw(in ? "st_out" : "ph_chev", bx - 20, by - 20, 40, in ? RGB(0xf0, 0x7a, 0x7a) : WHITE_A(240)); hit_act(bx - 44, by - 44, 88, 88, logout_act, 0, 0); y = grp_end(); }
@@ -590,9 +606,7 @@ static float page_body(int pg, float y, const char **titleOut) { const char *tit
     case P_MAIN: y = main_list(y);
       break;
     case P_PLAY: title = T("Playback"); {
-      double mb = best_net_mbps(); char cs[120] = ""; if (mb > 0) { char n[16]; snprintf(n, sizeof n, "%.0f", mb); snprintf(cs, sizeof cs, "%s", T1("Your connection: {n} Mbps. Play now starts the best stream", "n", n)); }
-      grp(y, 1); sw_row(y, T("Play the best stream automatically"), cs[0] ? cs : T("Chosen by itself when a film starts"), "autoBest", 1); y = grp_end();
-      y = soft_hint(y, !store_bool("autoBest", 1), T("The app picks the best stream for you, using your languages and your connection."), 0); /* (off: what it would do, briefly) */
+      grp(y, 1); sw_row(y, T("Auto-play the first version"), T("Play starts the first version in your AIOStreams order"), "autoPlayFirst", 0); y = grp_end(); /* (AIOStreams' setting: core/aioprefs.c keeps it in step with the server) */
       int pv = prev_available() || getenv("SB_PVFAKE"); /* (the seek previews: only where this app carries their decoder) */
       int pvt = pv && store_bool("seekPreviews", 1); /* (its torrent switch: a part of it, opening under it while it is on) */
       static Tween tsub, tlim; static int tSeen; int limOn = pvt && store_bool("seekPreviewsTorrent", 0); if (!tSeen) { tSeen = 1; tween_set(&tsub, pvt); tween_set(&tlim, limOn); }
@@ -601,7 +615,7 @@ static float page_body(int pg, float y, const char **titleOut) { const char *tit
       float limW = SB_W - PAD - 26 - subX, subH = pv ? SRH * tsub.v : 0, limH = pv && tlim.v > 0.005f ? (text_wrap_count(limT, limW, 3, F_SMALL - 2, 500, 0) * 28 + 16) * tlim.v * tsub.v : 0;
       const char *dataT = T("Uses more data, on mobile data too."); float dataH = pv && tsub.v > 0.005f ? (text_wrap_count(dataT, SB_W - 2 * PAD - 52, 2, F_SMALL - 2, 500, 0) * 28 + 6) * tsub.v : 0; /* (said under Previews while on: the data it takes) */
       grp_h(y, (5 + pv) * RH + dataH + subH + limH);
-      sw_row(y, T("Auto-play next episode"), NULL, "enableNextVideo", 1); y += RH;
+      sw_row(y, T("Auto-play next episode"), NULL, "bingeWatch", 1); y += RH;
       ch_row(y, T("Skip intro and recap"), NULL, "skipIntro", SKIPO, N(SKIPO), "auto"); y += RH;
       ch_row(y, T("Seek step"), NULL, "seekStep", SEEK, N(SEEK), "10"); y += RH;
       if (pv) { sw_row(y, T("Previews on the seek bar"), NULL, "seekPreviews", 1); y += RH; }

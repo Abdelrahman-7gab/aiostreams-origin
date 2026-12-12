@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The formatting is rough and I'm not going to bother. Pull requests that fix it are welcome; complaints without one help neither me nor the end user.
-# Build the Stremio Origin phone APK.
-# Usage: tools/phone/apk.sh [debug|release]
+# Builds the AIOStreams Origin phone and tablet APKs (from stremio-origin/android-phone v1.2.1, GPL-3.0), one per processor,
+# into dist/: aiostreams-[bundled-iptv-]android-phone_<x.y.z>-<abi>.apk
+# Usage: [IPTV=1] tools/phone/apk.sh [debug|release]   (after [IPTV=1] tools/phone/build.sh arm64-v8a and armeabi-v7a)
+# Signed with the Android TV app's key (~/origin-build/android/keys/tv.properties, never in the repo).
 set -euo pipefail
 
 MODE="${1:-debug}"
@@ -14,13 +16,13 @@ TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${MODE:0:1}")${MODE:1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 PHONE="$ROOT/android-phone"
-TOOLS="$HOME/origin-build/android"
-KEYS="$TOOLS/keys"
-PROPS="$KEYS/phone.properties"
+IPTV="${IPTV:-0}"; NAME=aiostreams-android-phone; BSUF=""; [ "$IPTV" = 1 ] && { NAME=aiostreams-bundled-iptv-android-phone; BSUF="-iptv"; }
+KEYS="${ATV_KEYS:-$HOME/origin-build/android/keys}"
+PROPS="$KEYS/tv.properties"
 
-export ANDROID_HOME="$TOOLS/sdk"
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-GRADLE="$TOOLS/gradle-8.11.1/bin/gradle"
+GRADLE="${GRADLE:-$(command -v gradle || true)}"
 
 [ -d "$ANDROID_HOME" ] || { echo "error: Android SDK not found at $ANDROID_HOME" >&2; exit 1; }
 [ -x "$GRADLE" ] || { echo "error: Gradle not found at $GRADLE" >&2; exit 1; }
@@ -51,8 +53,8 @@ JNI="$PHONE/app/src/main/jniLibs"
 for ABI in arm64-v8a armeabi-v7a; do
   mkdir -p "$JNI/$ABI"
   rm -f "$JNI/$ABI"/*.so
-  B="$ROOT/build/phone-$ABI"
-  for f in "$B/deps/lib/libSDL2.so" "$B/deps/lib/libcurl.so" "$B/libmain.so"; do
+  B="$ROOT/build/phone-$ABI$BSUF"
+  for f in "$ROOT/build/atv-$ABI/deps/lib/libSDL2.so" "$ROOT/build/atv-$ABI/deps/lib/libcurl.so" "$B/libmain.so"; do   # (SDL2 and curl: the Android TV build's, tools/androidtv/build-deps.sh)
     if [ -f "$f" ]; then
       cp "$f" "$JNI/$ABI/"
     else
@@ -67,34 +69,22 @@ for ABI in arm64-v8a armeabi-v7a; do
   if [ "${SB_PREVIEW_LIB:-0}" = 1 ]; then PL="$ROOT/build/phone-prev/$ABI/libsbprev.so"; if [ -f "$PL" ]; then cp "$PL" "$JNI/$ABI/"; else echo "note: no $PL (run tools/phone/build-prev.sh)" >&2; fi; fi
 done
 
-# Release keystore, created once.
-if [ "$MODE" = release ] && [ ! -f "$PROPS" ]; then
-  mkdir -p "$KEYS"
-  STORE="$KEYS/phone.jks"
-  PASS="$(openssl rand -hex 12)"   # 24 characters
-  "$JDK/bin/keytool" -genkeypair -keystore "$STORE" -storepass "$PASS" -keypass "$PASS" \
-    -alias phone -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Stremio Origin"
-  ( umask 077
-    printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=phone\nkeyPassword=%s\n' \
-      "$STORE" "$PASS" "$PASS" > "$PROPS" )
-  chmod 600 "$PROPS"
-  echo "created keystore: $STORE"
-fi
+[ "$MODE" = release ] && [ ! -f "$PROPS" ] && { echo "error: no signing key at $PROPS (the Android TV app's; restore it from the backup note)" >&2; exit 1; }
 
-"$GRADLE" -p "$PHONE" "$TASK" --console=plain
+"$GRADLE" -p "$PHONE" "$TASK" --console=plain -q -PsbIptv="$IPTV" -PsbKeyProps="$PROPS"
 
-VERSION="$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" "$PHONE/app/build.gradle" | head -1)"
+VERSION="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/pkg/appinfo.json")"   # (the TV app's version: one train)
 OUTDIR="$PHONE/app/build/outputs/apk/$MODE"
 # one APK per processor (libVLC is large): 64-bit phones take arm64-v8a, older ones armeabi-v7a
 GITREV=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null || echo unknown)$(git -C "$ROOT" diff --quiet HEAD -- src 2>/dev/null || echo "+$(git -C "$ROOT" diff HEAD -- src | shasum | cut -c1-6)")   # (uncommitted changes: their own fingerprint, so each test build keeps its own debug copy)
-for ABI in arm64-v8a armeabi-v7a; do D="$ROOT/dist/dbg/$GITREV/$ABI"; mkdir -p "$D"; for f in libmain.dbg.so libsbengine.dbg.so; do [ -f "$ROOT/build/phone-$ABI/$f" ] && cp "$ROOT/build/phone-$ABI/$f" "$D/"; done; done   # (a crash report's addresses, named with these: llvm-addr2line -fCe)
-[ "$MODE" = release ] && { R="$ROOT/dist/dbg/release-$VERSION-$GITREV"; mkdir -p "$R"; cp -R "$ROOT/dist/dbg/$GITREV/." "$R/"; }   # (a release's debug files kept apart, never pruned: a user's crash report names its code from them)
-ls -dt "$ROOT"/dist/dbg/*/ 2>/dev/null | grep -v '/release-' | tail -n +6 | while read -r d; do rm -rf "${d:?}"; done   # (the newest 5 test builds' debug files kept: each is ~185 MB, and they filled the disk twice)
-SUF="-$MODE"; [ "$MODE" = release ] && SUF=""   # (a release: the very name the app's updater looks for in the releases, stremio-origin-phone-<x.y.z>-<abi>.apk)
-mkdir -p "$ROOT/dist"; if [ -z "$SUF" ]; then rm -f "$ROOT/dist/stremio-origin-phone-"*"-arm64-v8a.apk" "$ROOT/dist/stremio-origin-phone-"*"-armeabi-v7a.apk"; else rm -f "$ROOT/dist/stremio-origin-phone-"*"$SUF.apk"; fi; n=0
+for ABI in arm64-v8a armeabi-v7a; do D="$ROOT/build/apk-phone/dbg/$GITREV/$ABI"; mkdir -p "$D"; for f in libmain.dbg.so libsbengine.dbg.so; do [ -f "$ROOT/build/phone-$ABI$BSUF/$f" ] && cp "$ROOT/build/phone-$ABI/$f" "$D/"; done; done   # (a crash report's addresses, named with these: llvm-addr2line -fCe)
+[ "$MODE" = release ] && { R="$ROOT/build/apk-phone/dbg/release-$VERSION-$GITREV"; mkdir -p "$R"; cp -R "$ROOT/build/apk-phone/dbg/$GITREV/." "$R/"; }   # (a release's debug files kept apart, never pruned: a user's crash report names its code from them)
+ls -dt "$ROOT"/build/apk-phone/dbg/*/ 2>/dev/null | grep -v '/release-' | tail -n +6 | while read -r d; do rm -rf "${d:?}"; done   # (the newest 5 test builds' debug files kept: each is ~185 MB, and they filled the disk twice)
+SUF="-$MODE"; [ "$MODE" = release ] && SUF=""; n=0   # (a release: the very name the app's updater looks for, core/update.c)
+mkdir -p "$ROOT/build/apk-phone"; rm -f "$ROOT/build/apk-phone/$NAME"_*"$SUF.apk"
 for ABI in arm64-v8a armeabi-v7a; do
   for f in "$OUTDIR/app-$ABI-$MODE.apk" "$OUTDIR/app-$ABI-$MODE-unsigned.apk"; do
-    [ -f "$f" ] || continue; DEST="$ROOT/dist/stremio-origin-phone-$VERSION-$ABI$SUF.apk"; cp "$f" "$DEST"; n=$((n + 1))
+    [ -f "$f" ] || continue; DEST="$ROOT/build/apk-phone/${NAME}_$VERSION-$ABI$SUF.apk"; cp "$f" "$DEST"; n=$((n + 1))
     echo "APK: $DEST ($(ls -lh "$DEST" | awk '{print $5}'))"; break
   done
 done

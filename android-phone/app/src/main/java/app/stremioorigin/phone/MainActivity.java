@@ -320,7 +320,7 @@ public class MainActivity extends SDLActivity {
     private static void install(final MainActivity a, File apk) throws IOException {
         if (Build.VERSION.SDK_INT >= 29 && !android.provider.Settings.canDrawOverlays(a)) {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE)
-                .setData(Uri.parse("content://" + ApkProvider.AUTH + "/update.apk"))
+                .setData(Uri.parse("content://" + a.getPackageName() + ".apk/update.apk"))
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .putExtra(android.content.Intent.EXTRA_INSTALLER_PACKAGE_NAME, a.getPackageName());
             a.runOnUiThread(() -> { try { a.startActivity(i); updSay("upd:confirm", -1); } catch (Throwable e) { updFail("upd:installer"); } });
