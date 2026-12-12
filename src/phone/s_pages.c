@@ -1,5 +1,6 @@
 /* Library (filters, sort, a grid), Search (the field, suggestions, results), and sign-in. */
 #include "platform/plat.h"
+#include "ui/face.h"
 #include "core/aio.h"
 #include "core/aioaddon.h"
 #if SB_IPTV
@@ -618,12 +619,20 @@ static float g_link(float x, float y, const char *label, int px, int align, HitF
 static void kb_off_act(int a, int b) { (void)a; (void)b; phone_keyboard(0); }
 /* Continue: a pill hugging its words, at the end of the line */
 static void g_button(float X, float W, float y, int ok, const char *label) {
-  const char *lb = G.busy ? T("Please wait\xe2\x80\xa6") : label; float h = 84, tw = text_width(lb, F_BODY + 1, 750, 0), w = 40 + tw + 14 + 30 + 34, x = X + W - w; float pk = press_k(x, y, w, h);
-  gfx_scale_push(1 - 0.04f * pk, 1 - 0.04f * pk, x + w / 2, y + h / 2);
-  ph_liquid_bubble(x, y, w, h, h / 2, pk); if (ok) gfx_rrect(x, y, w, h, h / 2, col_alpha(ACC, 0.5f));
-  text_draw(lb, x + 40, y + h / 2 - text_line_height(F_BODY + 1) / 2.0f, F_BODY + 1, 750, WHITE_A(ok ? 255 : 140), 0, 0, ALIGN_LEFT);
-  if (G.busy) spinner(x + w - 34 - 15, y + h / 2, 13); else icon_draw("ph_chev", x + w - 34 - 30, y + h / 2 - 15, 30, WHITE_A(ok ? 255 : 140));
+  const char *lb = G.busy ? T("Please wait\xe2\x80\xa6") : label; float h = 96, x = X, w = W; float pk = press_k(x, y, w, h);
+  gfx_scale_push(1 - 0.03f * pk, 1 - 0.03f * pk, x + w / 2, y + h / 2);
+  if (ok) gfx_rrect(x, y, w, h, h / 2, ACC); else ph_liquid_bubble(x, y, w, h, h / 2, pk);
+  text_draw(lb, x + w / 2, y + h / 2 - text_line_height(F_BODY + 2) / 2.0f, F_BODY + 2, 750, WHITE_A(ok ? 255 : 130), 0, 0, ALIGN_CENTER);
+  if (G.busy) spinner(x + w - 56, y + h / 2, 14);
   gfx_scale_pop(); hit_act(x, y, w, h, go_act, 0, 0); }
+/* a profile's face: the picture the server has for it, else one of the app's faces (by its name), as the TVs' sign-in */
+static void g_face(const AioUser *u, float cx, float cy, float d, int foc, float press) {
+  unsigned hh = 2166136261u; for (const char *q = u->name; *q; q++) hh = (hh ^ (unsigned char)*q) * 16777619u;
+  float dd = d * (1 - 0.05f * press); GLuint tx = 0; float asp;
+  if (u->avatar[0]) tx = img_get(u->avatar, (int)d, (int)d, &asp);
+  gfx_shadow(cx - dd / 2, cy - dd / 2 + 10, dd, dd, dd / 2, 30, BLACK_A(110));
+  if (tx) gfx_image(tx, cx - dd / 2, cy - dd / 2, dd, dd, dd / 2, WHITE_A(255), 0, 0, 1, 1); else face_draw(hh, (int)(hh >> 8) % FACE_PALETTES, cx, cy, dd, NULL, 1);
+  if (foc) gfx_ring(cx - dd / 2 - 8, cy - dd / 2 - 8, dd + 16, dd + 16, dd / 2 + 8, 4, WHITE_A(230)); }
 static void g_draw(void) {
   float t = (float)(app_now() - gT0), in = ease_apply(EASE_OUT, t / 0.7f);
   gfx_rect(0, 0, SB_W, SB_H, RGB(0, 0, 0)); /* AIOStreams' black, as the TVs' sign-in */
@@ -637,22 +646,31 @@ static void g_draw(void) {
     ph_liquid_bubble(x, y, w, h, h / 2, 0); { static char u[1100]; if (!u[0]) snprintf(u, sizeof u, "file://%s/splashicon.png", plat_asset_dir()); float asp; GLuint tx = img_get(u, 400, 400, &asp); if (!tx) img_urgent(u, 400, 400); else gfx_image(tx, x + 30, y + (h - ic) / 2, ic, ic, 0, WHITE_A(255), 0, 0, 1, 1); }
     text_draw("ORIGIN", x + 30 + ic + 18, y + h / 2 - text_line_height(30) / 2.0f, 30, 800, WHITE_A(250), 12, 0, ALIGN_LEFT); gfx_offset_pop(); y += h + SB_H * 0.06f * (1 - kb) + 36 * kb;
     if (KB_H > 0) { float need = 96 + 84 + 108 + 128 + 84 + (G.err[0] ? 60 : 0), over = y + need - (SB_H - KB_H - 24); if (over > 0) y -= over; } } /* the rest above the keyboard */
-  const char *title = G.st == GS_IPTV ? "IPTV" : G.st == GS_WHO ? T("Who's watching?") : T("Sign in"), *sub = G.st == GS_IPTV ? T("Your provider's lists, fetched by this device") : G.st == GS_ADDR ? T("Your AIOStreams server's address") : G.st == GS_SIGNIN ? T("Quick Connect, or user name and password") : G.st == GS_WHO ? T("Pick a profile") : G.prof && G.sel < G.nprof ? G.prof[G.sel].name : "";
+  const char *title = G.st == GS_IPTV ? "IPTV" : G.st == GS_WHO ? T("Who's watching?") : T("Sign in"), *sub = G.st == GS_IPTV ? T("Your provider's lists, fetched by this device") : G.st == GS_ADDR ? T("Connect to your AIOStreams server") : G.st == GS_SIGNIN ? T("Use Quick Connect, or your user name and password") : G.st == GS_WHO ? "" : G.prof && G.sel < G.nprof ? G.prof[G.sel].name : "";
   { float k = ease_apply(EASE_OUT, (t - 0.08f) / 0.7f); gfx_offset_push(0, 22 * (1 - k));
-    text_draw(title, X, y, 76, 800, WHITE_A(255), -2.2f, W, ALIGN_START); y += 96;
-    text_draw(sub, X, y, F_BODY, 500, TXT2, 0, W, ALIGN_START); y += 84; gfx_offset_pop(); }
+    if (G.st == GS_WHO) { y += SB_H * 0.04f; text_draw(title, SB_W / 2, y, 64, 800, WHITE_A(255), -1.5f, W, ALIGN_CENTER); y += 140; }
+    else { text_draw(title, X, y, 76, 800, WHITE_A(255), -2.2f, W, ALIGN_START); y += 96;
+      text_draw_wrapped(sub, X, y, W, 2, F_BODY, 500, TXT2, 0, ALIGN_START, text_line_height(F_BODY) + 6); y += 92; }
+    gfx_offset_pop(); }
   { float k = ease_apply(EASE_OUT, (t - 0.16f) / 0.7f); gfx_offset_push(0, 22 * (1 - k));
-    if (G.st == GS_SIGNIN && G.qcOn && !typing) { /* Quick Connect: the code, approved in AIOStreams on another device */
-      float h = 200; gfx_rrect(X, y, W, h, 28, WHITE_A(14));
-      text_draw(T("Quick Connect code"), X + 32, y + 24, F_SMALL, 600, TXT2, 0, 0, ALIGN_LEFT);
-      if (G.qcDead) { text_draw(T("The code expired"), X + 32, y + 72, F_BODY + 2, 700, TXT, 0, 0, ALIGN_LEFT); g_link(X + W - 32, y + 130, T("New code"), F_SMALL, ALIGN_END, link_act, 2); }
-      else { text_draw(G.qc.code[0] ? G.qc.code : "\xe2\x80\xa6", X + 32, y + 64, 64, 800, WHITE_A(255), 8, 0, ALIGN_LEFT); g_link(X + W - 32, y + 130, T("Approve on the web"), F_SMALL, ALIGN_END, link_act, 1); }
-      y += h + 36; }
+    if (G.st == GS_SIGNIN && G.qcOn && !typing) { /* Quick Connect: the code, approved in AIOStreams on a device already signed in */
+      float h = 330, cx = X + W / 2; gfx_rrect(X, y, W, h, 36, WHITE_A(16)); gfx_ring(X, y, W, h, 36, 2, WHITE_A(26));
+      text_draw(T("Quick Connect"), cx, y + 30, F_BODY, 700, TXT, 0, W - 64, ALIGN_CENTER);
+      if (G.qcDead) { text_draw(T("The code expired"), cx, y + 110, F_BODY + 6, 700, TXT2, 0, W - 64, ALIGN_CENTER); g_link(cx - text_width(T("New code"), F_SMALL, 600, 0) / 2, y + 230, T("New code"), F_SMALL, ALIGN_START, link_act, 2); }
+      else { text_draw(G.qc.code[0] ? G.qc.code : "\xe2\x80\xa6", cx, y + 82, 104, 800, WHITE_A(255), 18, 0, ALIGN_CENTER);
+        text_draw_wrapped(T("On a device signed in to AIOStreams, open Quick Connect and enter this code"), cx, y + 214, W - 80, 2, F_SMALL, 500, TXT2, 0, ALIGN_CENTER, text_line_height(F_SMALL) + 4); }
+      y += h + 44;
+      { const char *o = T("or with a password"); float ow = text_width(o, F_SMALL, 600, 0), ly = y + text_line_height(F_SMALL) / 2.0f; gfx_rect(X, ly, (W - ow) / 2 - 24, 1, WHITE_A(40)); gfx_rect(X + (W + ow) / 2 + 24, ly, (W - ow) / 2 - 24, 1, WHITE_A(40));
+        text_draw(o, X + W / 2, y, F_SMALL, 600, TXT3, 0, 0, ALIGN_CENTER); y += 64; } }
     if (G.st == GS_WHO) { /* the profiles: a row each, tapped to watch as it */
-      for (int i = 0; i < G.nprof; i++) { float h = 96; int pr = press_k(X, y, W, h) > 0.3f; gfx_rrect(X, y, W, h, h / 2, WHITE_A(pr ? 40 : 16)); if (i == G.sel && G.keyed) gfx_ring(X, y, W, h, h / 2, 3, ACC2);
-        text_draw(G.prof[i].name, X + 40, y + h / 2 - text_line_height(F_BODY + 2) / 2.0f, F_BODY + 2, 700, TXT, 0, W - 140, ALIGN_LEFT);
-        if (G.prof[i].needs[0]) text_draw(!strcmp(G.prof[i].needs, "pin") ? T("PIN") : T("Password"), X + W - 40, y + h / 2 - text_line_height(F_SMALL) / 2.0f, F_SMALL, 600, TXT2, 0, 0, ALIGN_END);
-        hit_act(X, y, W, h, who_act, i, 0); y += h + 20; }
+      int cols = G.nprof > 4 && SB_W > SB_H ? 4 : G.nprof == 1 ? 1 : G.nprof > 4 && SB_W > 1400 ? 3 : 2; float gap = 48, cw = (W - (cols - 1) * gap) / cols, d = fminf(cw * 0.78f, 300), rowH = d + 140;
+      for (int i = 0; i < G.nprof; i++) { int c = i % cols, rw = i / cols, inRow = G.nprof - rw * cols < cols ? G.nprof - rw * cols : cols; float rowW = inRow * cw + (inRow - 1) * gap;
+        float fx = SB_W / 2 - rowW / 2 + c * (cw + gap) + cw / 2, fy = y + rw * rowH, pk = press_k(fx - cw / 2, fy, cw, rowH - 20);
+        g_face(&G.prof[i], fx, fy + d / 2, d, i == G.sel && G.keyed, pk);
+        text_draw(G.prof[i].name, fx, fy + d + 26, F_BODY + 2, 700, TXT, 0, cw, ALIGN_CENTER);
+        if (G.prof[i].needs[0]) text_draw(!strcmp(G.prof[i].needs, "pin") ? T("PIN") : T("Password"), fx, fy + d + 26 + text_line_height(F_BODY + 2) + 4, F_SMALL, 600, TXT3, 0, cw, ALIGN_CENTER);
+        hit_act(fx - cw / 2, fy, cw, rowH - 20, who_act, i, 0); }
+      y += ((G.nprof + cols - 1) / cols) * rowH;
       if (G.busy) spinner(X + W / 2, y + 40, 16); if (G.err[0]) g_err_line(X, y + 12, W); }
     else { static float rm[3] = { 24, 24, 44 }; float er = 12 + text_line_height(F_SMALL) + 4 + 14; /* the room under a field opens for its error, smoothly */
       for (int i = 0; i < 3; i++) { float tg = G.err[0] && G.errF == i ? er + 20 : 24; rm[i] += (tg - rm[i]) * clampf(phDt * 16, 0, 1); }
@@ -666,9 +684,10 @@ static void g_draw(void) {
         if (G.err[0] && G.errF == 3) g_err_line(X, y + 84 + 24, W); }
       else {
 #endif
-      if (G.st != GS_SECRET) { g_field(X, y, W, G.st == GS_ADDR ? T("Server address") : T("User name"), typing && G.field == 0, 0, 0); y += 84; if (G.err[0] && G.errF == 0) g_err_line(X, y + 12, W); y += rm[0]; }
+      if (G.st != GS_SECRET) { g_field(X, y, W, G.st == GS_ADDR ? T("aiostreams.example.com") : T("User name"), typing && G.field == 0, 0, 0); y += 84; if (G.err[0] && G.errF == 0) g_err_line(X, y + 12, W); y += rm[0];
+        if (G.st == GS_ADDR && !(G.err[0] && G.errF == 0)) { y += text_draw_wrapped(T("The address you open AIOStreams at in a browser. https:// is added for you."), X, y - 8, W, 2, F_SMALL, 500, TXT3, 0, ALIGN_START, text_line_height(F_SMALL) + 4) * (text_line_height(F_SMALL) + 4) + 28; } }
       if (G.st != GS_ADDR) { g_field(X, y, W, G.st == GS_SECRET && !strcmp(G.prof[G.sel].needs, "pin") ? T("PIN") : T("Password"), typing && G.field == 1, 1, 1); y += 84; if (G.err[0] && G.errF == 1) g_err_line(X, y + 12, W); y += rm[1]; }
-      g_button(X, W, y, G.st == GS_ADDR ? G.addr[0] != 0 : G.st == GS_SIGNIN ? G.user[0] != 0 : G.secret[0] != 0, G.st == GS_ADDR ? T("Connect") : T("Continue"));
+      g_button(X, W, y, G.st == GS_ADDR ? G.addr[0] != 0 : G.st == GS_SIGNIN ? G.user[0] != 0 : G.secret[0] != 0, G.st == GS_ADDR ? T("Connect") : G.st == GS_SIGNIN ? T("Sign in") : T("Continue"));
       if (G.err[0] && G.errF == 3) g_err_line(X, y + 84 + 24, W);
 #if SB_IPTV
       }

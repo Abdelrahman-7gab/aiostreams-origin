@@ -457,6 +457,7 @@ static char arWant[96]; /* (opened from a row's name held on Home: that row, pic
 static void ar_load(void) { static CatalogDef defs[128]; int nd = sb_home_defs(defs, 128); live_refresh(0); int band = live_catalogs() > 0;
   if (band) { int k = 0; for (int i = 0; i < nd; i++) if (!live_type(defs[i].type)) defs[k++] = defs[i]; nd = k; }
   arN = home_slots(arS, AR_MAX, defs, nd, band);
+  if (!SB_TASTE_ROW) { int k = 0; for (int i = 0; i < arN; i++) if (arS[i].kind != 4) arS[k++] = arS[i]; arN = k; } /* (For you off: not offered here either) */
   { const cJSON *ads = sb_addons(), *ad; arFN = 0; for (int i = 0; i < arN && arFN < AR_MAX; i++) { if (arS[i].kind != 3 || arS[i].d < 0 || arS[i].d >= nd) continue; const char *nm = NULL; size_t best = 0; /* (a catalog's addon: the one whose address starts its own) */
       if (ads) cJSON_ArrayForEach(ad, ads) { char base[SB_ADDON_BASE]; addon_base(ad, base, sizeof base); size_t bl = strlen(base); if (bl > best && !strncmp(defs[arS[i].d].url, base, bl)) { best = bl; nm = addon_name(ad); } }
       if (nm && *nm) { snprintf(arF[arFN].key, sizeof arF[0].key, "%s", arS[i].key); snprintf(arF[arFN].from, sizeof arF[0].from, "%s", nm); arFN++; } } }
