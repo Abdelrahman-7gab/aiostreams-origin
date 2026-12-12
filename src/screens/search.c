@@ -390,7 +390,7 @@ static void draw(void) {
       gfx_rrect(px, py, w, h, h / 2, RGBA(12, 11, 17, 199)); text_draw("IPTV", px + 13, py + (h - text_line_height(fs)) / 2, fs, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
 #endif
     const char *ty = !strcmp(it->type, "movie") ? T("Movie") : !strcmp(it->type, "series") ? T("Series") : (!strcmp(it->type, "tv") || !strcmp(it->type, "channel")) ? T("Live") : NULL; /* Movie / Series / Live */
-    if (ty && !is_coll(it) && !is_lnk(it)) { float fs = 18, tw = text_width(ty, fs, 700, 0.4f), h = 32, w = 13 + tw + 13, px = rtl ? x + 236 - cx - w : x + cx, py = y + 12;
+    if (ty && !strncmp(it->id, "iptv_", 5)) { /* IPTV results only: the others sit under a Movies / Series header already */ float fs = 18, tw = text_width(ty, fs, 700, 0.4f), h = 32, w = 13 + tw + 13, px = rtl ? x + 236 - cx - w : x + cx, py = y + 12;
       gfx_rrect(px, py, w, h, h / 2, RGBA(12, 11, 17, 199)); text_draw(ty, px + 13, py + (h - text_line_height(fs)) / 2, fs, 700, WHITE_A(235), 0.4f, 0, ALIGN_LEFT); } }
     if (pass && hp > 0 && !is_coll(it)) hold_trace_draw(x, y, 236, 354, 16, ease_apply(EASE_IN_OUT, hp));
     lift_end(lk, x, y, 236, 354, 16);
