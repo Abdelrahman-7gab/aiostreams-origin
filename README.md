@@ -18,9 +18,9 @@ then install it as below. Each release has two files per platform; pick one:
 | File | What it is |
 |---|---|
 | `io.github.abdelrahman7gab.nativeaio_<version>_arm.ipk` | **AIOStreams** for LG webOS: the plain app |
-| `io.github.abdelrahman7gab.nativeaio_<version>-bundled-iptv_arm.ipk` | **AIOStreams Bundled IPTV** for LG webOS: the same app plus your IPTV provider ([below](#aiostreams--iptv-a-second-build)) |
+| `io.github.abdelrahman7gab.nativeaio_<version>-bundled-iptv_arm.ipk` | **AIOStreams Origin IPTV** for LG webOS: the same app plus your IPTV provider ([below](#aiostreams--iptv-a-second-build)) |
 | `aiostreams-androidtv_<version>.apk` | **AIOStreams** for Android TV / Google TV (64- and 32-bit in one file) |
-| `aiostreams-bundled-iptv-androidtv_<version>.apk` | **AIOStreams Bundled IPTV** for Android TV / Google TV |
+| `aiostreams-bundled-iptv-androidtv_<version>.apk` | **AIOStreams Origin IPTV** for Android TV / Google TV |
 
 Both have the same app id, so installing one replaces the other; your AIOStreams sign-in is kept.
 
@@ -40,7 +40,7 @@ Both have the same app id, so installing one replaces the other; your AIOStreams
 ## AIOStreams + IPTV (a second build)
 Each release also has an `..._<version>-bundled-iptv_arm.ipk` (and `aiostreams-bundled-iptv-androidtv_<version>.apk`). It is the same app with IPTV added: live TV, films and series
 from your IPTV provider (Xtream Codes, or an M3U playlist URL). It has the same app id, so it replaces the plain app
-(the TV shows it as "AIOStreams Bundled IPTV"). Each build updates only to its own kind of package.
+(the TV shows it as "AIOStreams Origin IPTV"). Each build updates only to its own kind of package.
 
 - **Setup on the TV:** install the `bundled-iptv` file, sign in to AIOStreams as usual, then Settings → IPTV. Pick the source,
   type the server, user name and password (or the playlist address), then **Save and test**. The page shows how many

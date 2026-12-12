@@ -30,7 +30,7 @@ android {
         def p = ver.tokenize('.').collect { it as int }
         versionName ver
         versionCode p[0] * 10000 + p[1] * 100 + p[2]
-        resValue 'string', 'app_name', IPTV ? 'AIOStreams Bundled IPTV' : 'AIOStreams'
+        resValue 'string', 'app_name', IPTV ? 'AIOStreams Origin IPTV' : 'AIOStreams Origin'
     }
 
     compileOptions {

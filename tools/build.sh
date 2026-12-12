@@ -6,7 +6,7 @@
 #   tools/build.sh atv-arm64      -> build/atv-arm64-v8a/libmain.so     (Android TV, 64-bit; tools/androidtv/apk.sh packs it)
 #   tools/build.sh atv-armv7      -> build/atv-armeabi-v7a/libmain.so   (Android TV, 32-bit boxes)
 #   tools/build.sh mac --run      -> build and start it
-#   IPTV=1 tools/build.sh <target> -> the "AIOStreams Bundled IPTV" build (-DSB_IPTV=1) in build/<target>-iptv (docs/IPTV.md)
+#   IPTV=1 tools/build.sh <target> -> the "AIOStreams Origin IPTV" build (-DSB_IPTV=1) in build/<target>-iptv (docs/IPTV.md)
 # Third-party code (FreeType, HarfBuzz, FriBidi, cJSON, stb) is compiled once per target into
 # build/<target>/tp/libtp.a and reused until `--clean-tp`.
 set -euo pipefail

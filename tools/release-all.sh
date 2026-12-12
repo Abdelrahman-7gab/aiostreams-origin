@@ -1,9 +1,9 @@
 #!/bin/bash
 # Every file of a release, from one tree, into build/release-<version>/ with their SHA-256s (SHA256SUMS):
 #   io.github.abdelrahman7gab.nativeaio_<version>_arm.ipk                 webOS, AIOStreams
-#   io.github.abdelrahman7gab.nativeaio_<version>-bundled-iptv_arm.ipk    webOS, AIOStreams Bundled IPTV
+#   io.github.abdelrahman7gab.nativeaio_<version>-bundled-iptv_arm.ipk    webOS, AIOStreams Origin IPTV
 #   aiostreams-androidtv_<version>.apk                                    Android TV, AIOStreams
-#   aiostreams-bundled-iptv-androidtv_<version>.apk                       Android TV, AIOStreams Bundled IPTV
+#   aiostreams-bundled-iptv-androidtv_<version>.apk                       Android TV, AIOStreams Origin IPTV
 # Upload all four to one GitHub release: core/update.c makes each build take only its own file.
 # Needs the webOS toolchain (tools/setup-toolchain.sh, ares-package) and the Android tools (README, Android TV).
 set -euo pipefail

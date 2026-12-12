@@ -1,10 +1,10 @@
 {
   "id": "io.github.abdelrahman7gab.nativeaio",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "vendor": "AIOStreams (unofficial)",
   "type": "native",
   "main": "aiostreams",
-  "title": "AIOStreams",
+  "title": "AIOStreams Origin",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "bgImage": "bgImage.png",

@@ -11,7 +11,7 @@ One source tree, two packages:
 the other. Both files can sit in the same GitHub release: `src/core/update.c` makes the plain build take only
 `_arm.ipk` files without `iptv` and the IPTV build take only names ending in `-iptv_arm.ipk` (0.3.x named it
 `-iptv_arm.ipk`, now `-bundled-iptv_arm.ipk`). Android TV the same way: `aiostreams-androidtv_<version>.apk` and
-`aiostreams-bundled-iptv-androidtv_<version>.apk` (`IPTV=1 tools/androidtv/apk.sh`, label "AIOStreams Bundled IPTV").
+`aiostreams-bundled-iptv-androidtv_<version>.apk` (`IPTV=1 tools/androidtv/apk.sh`, label "AIOStreams Origin IPTV").
 
 `IPTV=1` adds `-DSB_IPTV=1` and builds into `build/<target>-iptv`. Every IPTV line is behind `#if SB_IPTV`. The plain
 build compiles `src/core/iptvaddon.c` to nothing, and its binary has no `iptv://` string.
