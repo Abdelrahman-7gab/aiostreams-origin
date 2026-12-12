@@ -157,6 +157,7 @@ int hub_key(int k) {
     if (k == K_DOWN || k == K_OK) { if (n) { H.zone = 0; focus_moved(); } return 1; }
     return 1; }
   int i0 = H.idx;
+  if (k == K_LEFT || k == K_RIGHT) k = app_mirror_key(k); /* the grid is laid out left to right in every language (as the tabs are): undo the app's right-to-left swap */
   if (k == K_RIGHT) { if ((H.idx % COLS) < COLS - 1 && H.idx + 1 < n) H.idx++; }
   else if (k == K_LEFT) { if (H.idx % COLS) H.idx--; }
   else if (k == K_DOWN) { if (H.idx + COLS < n) H.idx += COLS; else if (H.idx / COLS < (n - 1) / COLS) H.idx = n - 1; }
