@@ -12,13 +12,15 @@ Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin or LG. Work 
 LG TV (webOS TV 7, 2022 model).
 
 ## Download
-Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/native-aiostreams-webos/releases/latest),
-then install it as below. Each release has two files; pick one:
+Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest),
+then install it as below. Each release has two files per platform; pick one:
 
 | File | What it is |
 |---|---|
-| `io.github.abdelrahman7gab.nativeaio_<version>_arm.ipk` | **AIOStreams**: the plain app |
-| `io.github.abdelrahman7gab.nativeaio_<version>-iptv_arm.ipk` | **AIOStreams IPTV**: the same app plus your IPTV provider ([below](#aiostreams--iptv-a-second-build)) |
+| `io.github.abdelrahman7gab.nativeaio_<version>_arm.ipk` | **AIOStreams** for LG webOS: the plain app |
+| `io.github.abdelrahman7gab.nativeaio_<version>-bundled-iptv_arm.ipk` | **AIOStreams Bundled IPTV** for LG webOS: the same app plus your IPTV provider ([below](#aiostreams--iptv-a-second-build)) |
+| `aiostreams-androidtv_<version>.apk` | **AIOStreams** for Android TV / Google TV (64- and 32-bit in one file) |
+| `aiostreams-bundled-iptv-androidtv_<version>.apk` | **AIOStreams Bundled IPTV** for Android TV / Google TV |
 
 Both have the same app id, so installing one replaces the other; your AIOStreams sign-in is kept.
 
@@ -36,14 +38,14 @@ Both have the same app id, so installing one replaces the other; your AIOStreams
 - The search keyboard has an Arabic layout (the عربي / ABC key), whatever the TV's keyboard languages are.
 
 ## AIOStreams + IPTV (a second build)
-Each release also has an `..._<version>-iptv_arm.ipk`. It is the same app with IPTV added: live TV, films and series
+Each release also has an `..._<version>-bundled-iptv_arm.ipk` (and `aiostreams-bundled-iptv-androidtv_<version>.apk`). It is the same app with IPTV added: live TV, films and series
 from your IPTV provider (Xtream Codes, or an M3U playlist URL). It has the same app id, so it replaces the plain app
-(the TV shows it as "AIOStreams IPTV"). Each build updates only to its own kind of package.
+(the TV shows it as "AIOStreams Bundled IPTV"). Each build updates only to its own kind of package.
 
-- **Setup on the TV:** install the `-iptv` file, sign in to AIOStreams as usual, then Settings → IPTV. Pick the source,
+- **Setup on the TV:** install the `bundled-iptv` file, sign in to AIOStreams as usual, then Settings → IPTV. Pick the source,
   type the server, user name and password (or the playlist address), then **Save and test**. The page shows how many
   channels, films and series it found. The details are kept per TV: set them up on each TV once.
-- **Updating:** installing a newer `-iptv` file keeps both your AIOStreams sign-in and your IPTV details.
+- **Updating:** installing a newer `bundled-iptv` file keeps both your AIOStreams sign-in and your IPTV details.
 - **What you get:**
   - Home: a "Live now" band with the provider's channels, plus rows named "IPTV · Movies" and "IPTV · Series".
   - All channels: one tab per category.
@@ -94,9 +96,30 @@ tools/setup-toolchain.sh   # zig and the webOS SDK into toolchain/ (~400 MB, onc
 tools/build.sh mac --run   # Mac preview (needs Homebrew sdl2)
 tools/build.sh webos       # the TV binary
 tools/package.sh           # build/<id>_<version>_arm.ipk
-IPTV=1 tools/build.sh webos && IPTV=1 tools/package.sh   # the IPTV build: build/<id>_<version>-iptv_arm.ipk
-tools/package-both.sh      # both packages for a release, with their SHA-256
+IPTV=1 tools/build.sh webos && IPTV=1 tools/package.sh   # the Bundled IPTV build: build/<id>_<version>-bundled-iptv_arm.ipk
+tools/package-both.sh      # both webOS packages for a release, with their SHA-256
 tools/tv.sh run            # install, start and show the log (DEVICE=<your ares device name>)
+```
+
+### Android TV
+Needs the Android SDK with an NDK (`ANDROID_HOME`, default `~/Library/Android/sdk`), a JDK 17-23 (`JAVA_HOME`) and
+Gradle 8.9+ on the `PATH` (`brew install gradle`). Gradle fetches the Android build plugin, Media3 and any missing SDK
+platform on the first build.
+```sh
+tools/androidtv/build-deps.sh arm64-v8a      # SDL2, curl and mbedTLS with the NDK, into build/atv-<abi>/deps (once per ABI;
+tools/androidtv/build-deps.sh armeabi-v7a    #   fetches their source archives into ~/origin-build/src and checks their SHA-256)
+tools/build.sh atv-arm64 && tools/build.sh atv-armv7   # build/atv-<abi>/libmain.so (IPTV=1: build/atv-<abi>-iptv)
+tools/androidtv/apk.sh release               # build/apk/aiostreams-androidtv_<version>.apk, both ABIs in one APK
+IPTV=1 tools/build.sh atv-arm64 && IPTV=1 tools/build.sh atv-armv7 && IPTV=1 tools/androidtv/apk.sh release
+                                             # build/apk/aiostreams-bundled-iptv-androidtv_<version>.apk
+```
+The release key is made on the first `apk.sh release` in `~/origin-build/android/keys/` (`tv.jks` and `tv.properties`
+with its password; `ATV_KEYS=` for another folder). Keep both safe and out of the repo: every later update has to be
+signed with the same key. `apk.sh debug` signs with the SDK's debug key instead.
+
+### Everything for a release
+```sh
+tools/release-all.sh       # the two webOS packages and the two APKs in build/release-<version>/, with SHA256SUMS
 ```
 
 ## Known limits

@@ -5,11 +5,13 @@ One source tree, two packages:
 | Build | Command | Package | Title on the TV |
 |---|---|---|---|
 | AIOStreams | `tools/build.sh webos` + `tools/package.sh` | `<id>_<version>_arm.ipk` | AIOStreams |
-| AIOStreams + IPTV | `IPTV=1 tools/build.sh webos` + `IPTV=1 tools/package.sh` | `<id>_<version>-iptv_arm.ipk` | AIOStreams IPTV |
+| AIOStreams Bundled IPTV | `IPTV=1 tools/build.sh webos` + `IPTV=1 tools/package.sh` | `<id>_<version>-bundled-iptv_arm.ipk` | AIOStreams Bundled IPTV |
 
 `tools/package-both.sh` makes both and prints their SHA-256. Both use the same app id, so installing one replaces
 the other. Both files can sit in the same GitHub release: `src/core/update.c` makes the plain build take only
-`_arm.ipk` files without `-iptv` and the IPTV build take only `-iptv_arm.ipk` files.
+`_arm.ipk` files without `iptv` and the IPTV build take only names ending in `-iptv_arm.ipk` (0.3.x named it
+`-iptv_arm.ipk`, now `-bundled-iptv_arm.ipk`). Android TV the same way: `aiostreams-androidtv_<version>.apk` and
+`aiostreams-bundled-iptv-androidtv_<version>.apk` (`IPTV=1 tools/androidtv/apk.sh`, label "AIOStreams Bundled IPTV").
 
 `IPTV=1` adds `-DSB_IPTV=1` and builds into `build/<target>-iptv`. Every IPTV line is behind `#if SB_IPTV`. The plain
 build compiles `src/core/iptvaddon.c` to nothing, and its binary has no `iptv://` string.
