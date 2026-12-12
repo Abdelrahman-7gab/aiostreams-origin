@@ -1,15 +1,16 @@
-# AIOStreams for LG webOS (unofficial)
+# AIOStreams Origin: AIOStreams for LG webOS and Android TV (unofficial)
 
 > **Built on top of [stremio-origin](https://github.com/stremio-origin/webos).** This is stremio-origin's fast native
 > TV app (its screens, player, seek previews, subtitles and speed), with your AIOStreams server as its data source.
 > All credit for the app itself goes to the stremio-origin authors; see [Licences and credits](#licences-and-credits).
 
-A native app for LG webOS TVs. It signs in to **your own AIOStreams server** (its Jellyfin-compatible API, with
+A native app for LG webOS TVs and Android TV / Google TV. It signs in to **your own AIOStreams server** (its Jellyfin-compatible API, with
 Quick Connect, password and profiles) and shows your server's catalogs, titles, streams, Continue Watching, watched
 marks and favourites. No Stremio account needed.
 
-Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin or LG. Work in progress: tested so far on one
-LG TV (webOS TV 7, 2022 model).
+Unofficial. Not affiliated with AIOStreams, Stremio, Stremio Origin, LG or Google. Work in progress, tested so far on:
+- two LG TVs (webOS TV 7, 2022 models);
+- a Xiaomi Mi Box 4 (Android 9).
 
 ## Download
 Get the latest release from the [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest),
@@ -22,7 +23,9 @@ then install it as below. Each release has two files per platform; pick one:
 | `aiostreams-androidtv_<version>.apk` | **AIOStreams** for Android TV / Google TV (64- and 32-bit in one file) |
 | `aiostreams-bundled-iptv-androidtv_<version>.apk` | **AIOStreams Origin IPTV** for Android TV / Google TV |
 
-Both have the same app id, so installing one replaces the other; your AIOStreams sign-in is kept.
+On each platform, the plain and IPTV builds share one app id: installing one replaces the other, and your AIOStreams
+sign-in is kept. The Android TV files work on Android 5.0 and up (Google TV, Chromecast with Google TV, Mi Box,
+Shield, Fire TV...).
 
 ## What's different from stremio-origin
 - Sign-in is AIOStreams: your server address, then Quick Connect or user name and password (PIN), then who's watching.
@@ -36,6 +39,9 @@ Both have the same app id, so installing one replaces the other; your AIOStreams
 - The sign-in keyboard's Shift key gives the address symbols (`: / ? =` ...). You can leave out `https://`.
   ◀ ▶ keys move the cursor to fix a typo, and a keyboard key hands typing to the TV's own keyboard.
 - The search keyboard has an Arabic layout (the عربي / ABC key), whatever the TV's keyboard languages are.
+- On Android TV, every text field types with Android's own keyboard (Gboard), the Google TV / Google Home phone remote,
+  voice or a USB/Bluetooth keyboard, like any Android app. Gboard's Done key acts as OK, and Back leaves the field.
+  How it works: [docs/TEXT_INPUT.md](docs/TEXT_INPUT.md).
 
 ## AIOStreams + IPTV (a second build)
 Each release also has an `..._<version>-bundled-iptv_arm.ipk` (and `aiostreams-bundled-iptv-androidtv_<version>.apk`). It is the same app with IPTV added: live TV, films and series
@@ -65,7 +71,7 @@ from your IPTV provider (Xtream Codes, or an M3U playlist URL). It has the same 
   logs where a few channel, film and poster links lead, hop by hop, with kinds only (no addresses or logins).
 - Design, limits and the mock provider: [docs/IPTV.md](docs/IPTV.md).
 
-## Install on your TV
+## Install on LG webOS
 You need an LG account and the TV in Developer Mode:
 1. On the TV, install **Developer Mode** from the LG Content Store, sign in with your LG account, turn
    **Dev Mode Status** on (the TV restarts), then turn **Key Server** on.
@@ -82,12 +88,32 @@ ares-install --device tv io.github.abdelrahman7gab.nativeaio_<version>_arm.ipk
 ```
 Open **AIOStreams** from the TV's app list and sign in with your server address (Quick Connect or a password).
 
-## Keep Developer Mode on
+## Install on Android TV / Google TV
+No developer mode or account needed: install the `.apk` like any app from outside the Play Store.
+
+**On the TV, with the Downloader app** (free in the Play Store / Amazon Appstore):
+1. Open Downloader, type this project's [releases page](https://github.com/Abdelrahman-7gab/aiostreams-origin/releases/latest)
+   address, and download `aiostreams-bundled-iptv-androidtv_<version>.apk` (or the plain `aiostreams-androidtv_...`).
+2. When Android asks, allow Downloader to install unknown apps, then press **Install**.
+
+**From a computer, with adb** (Android's platform tools):
+1. On the TV, turn on Developer options (Settings → Device Preferences → About → press **Build** 7 times), then
+   **USB debugging** or **Network debugging** in Developer options.
+2. Run these, and allow the computer on the TV when it asks:
+```sh
+adb connect <tv-ip>:5555
+adb install -r aiostreams-bundled-iptv-androidtv_<version>.apk
+```
+Open **AIOStreams Origin** from the TV's apps and sign in with your server address (Quick Connect or a password).
+Updating: install the newer `.apk` the same way (`adb install -r` or Downloader); your sign-in and IPTV details stay.
+Uninstall: Settings → Apps → AIOStreams Origin → Uninstall, or `adb uninstall io.github.abdelrahman7gab.aiostreams`.
+
+## Keep Developer Mode on (LG)
 Developer Mode only lasts a limited time (the Developer Mode app shows what is left). Open the Developer Mode
 app now and then and press **Extend** while the TV is online. If it runs out, LG turns Developer Mode off at the
 next restart and removes the apps you installed this way; you would then reinstall.
 
-## Uninstall
+## Uninstall (LG)
 From the TV's app list (hold OK on the app, then remove), or `ares-install --device tv -r io.github.abdelrahman7gab.nativeaio`.
 
 ## Build it yourself (Apple silicon Mac)
@@ -127,8 +153,12 @@ tools/release-all.sh       # the two webOS packages and the two APKs in build/re
 - Debrid and HTTP streams only: no torrent (P2P) engine.
 - Some stremio-origin features are hidden or idle here: Trakt (your server syncs it), local profiles,
   the addon page, crash reports and Share logs, the support card, the first-start tour.
-- Updates: the app checks this project's GitHub releases; installing one needs the Homebrew Channel (rooted TVs),
-  otherwise reinstall the new `.ipk` as above.
+- Updates on LG: the app checks this project's GitHub releases. Installing an update needs the Homebrew Channel (rooted
+  TVs); otherwise reinstall the new `.ipk` as above.
+- Updates on Android TV: the app checks the same releases. If it doesn't offer the update, install the new `.apk` as
+  above.
+- Android TV: tested on one device so far (Mi Box 4). Not yet tested on a device: the phone-remote keyboard, voice
+  typing, paste, and typing in Search.
 
 ## Privacy
 Your server address and sign-in token stay on the TV. The app talks to your AIOStreams server, plus a few public
