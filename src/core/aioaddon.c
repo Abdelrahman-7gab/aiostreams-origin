@@ -137,17 +137,32 @@ static cJSON *meta(const AioSession *s, const char *type, const char *sid, int *
 }
 
 /* what was handed out to play: its version, so the reports and "the last version" know it (by its address) */
-typedef struct { unsigned long long h; char item[80], source[80], session[128], release[48], service[48]; } Played;
+typedef struct { unsigned long long h; char item[80], source[80], session[128], release[48], service[48]; long long size; } Played;
 static Played played[256]; static int playedAt; static pthread_mutex_t pmu = PTHREAD_MUTEX_INITIALIZER;
 static unsigned long long hash(const char *s) { unsigned long long h = 1469598103934665603ULL; for (; s && *s; s++) h = (h ^ (unsigned char)*s) * 1099511628211ULL; return h; }
 static void played_put(const char *url, const char *item, const AioSource *x, const char *session) {
   pthread_mutex_lock(&pmu); Played *p = &played[playedAt]; playedAt = (playedAt + 1) & 255; memset(p, 0, sizeof *p); p->h = hash(url);
   snprintf(p->item, sizeof p->item, "%s", item); snprintf(p->source, sizeof p->source, "%s", x->id ? x->id : ""); snprintf(p->session, sizeof p->session, "%s", session);
-  snprintf(p->release, sizeof p->release, "%s", x->release ? x->release : ""); snprintf(p->service, sizeof p->service, "%s", x->service ? x->service : ""); pthread_mutex_unlock(&pmu); }
+  snprintf(p->release, sizeof p->release, "%s", x->release ? x->release : ""); snprintf(p->service, sizeof p->service, "%s", x->service ? x->service : ""); p->size = x->size; pthread_mutex_unlock(&pmu); }
 static int played_get(const char *url, const char *item, Played *out) { /* by address, or (url NULL) the newest of that item */
   unsigned long long h = url ? hash(url) : 0; int ok = 0; pthread_mutex_lock(&pmu);
   for (int k = 1; k <= 256 && !ok; k++) { Played *p = &played[(playedAt - k) & 255]; if (p->item[0] && (url ? p->h == h : !strcmp(p->item, item))) { *out = *p; ok = 1; } }
   pthread_mutex_unlock(&pmu); return ok; }
+
+static struct { unsigned long long h; Played p; int started, state; double pos, dur, lastAt; } PL;
+/* the version a subtitle request is for: listing an episode hands out every version, so "the newest of that item"
+   is just the last one listed. The player names the file it plays (the stream's filename and videoSize, from
+   its behaviorHints); else the one playing now; else, as before, the newest handed out. */
+static int played_for_subs(const char *item, const char *ex, Played *out) {
+  char fn[1024] = "", vs[32] = ""; extra_get(ex, "filename", fn, sizeof fn); extra_get(ex, "videoSize", vs, sizeof vs);
+  long long size = vs[0] ? atoll(vs) : 0; int ok = 0;
+  if (fn[0]) { pthread_mutex_lock(&pmu);
+    for (int k = 1; k <= 256 && !ok; k++) { Played *p = &played[(playedAt - k) & 255];
+      if (p->item[0] && !strcmp(p->item, item) && p->release[0] && !strncmp(p->release, fn, sizeof p->release - 1) /* (kept cut to its size) */ && (!size || !p->size || p->size == size)) { *out = *p; ok = 1; } }
+    pthread_mutex_unlock(&pmu); if (ok) return 1; }
+  if (PL.p.item[0] && !strcmp(PL.p.item, item)) { *out = PL.p; return 1; }
+  return played_get(NULL, item, out);
+}
 
 static cJSON *stream_of(const AioSession *s, const char *jf, const AioSource *x, const char *session) {
   char url[4096]; if (x->placeholder || aio_play_url(s, jf, x, url, sizeof url)) return NULL;
@@ -165,10 +180,10 @@ static cJSON *streams(const AioSession *s, const char *type, const char *vid, in
   else { cJSON *a = cJSON_AddArrayToObject(o, "streams"); for (int i = 0; i < ss.count; i++) { cJSON *x = stream_of(s, jf, &ss.sources[i], ss.play_session_id); if (x) cJSON_AddItemToArray(a, x); } }
   aio_streams_free(&ss); return o;
 }
-static cJSON *subtitles(const AioSession *s, const char *type, const char *vid) {
+static cJSON *subtitles(const AioSession *s, const char *type, const char *vid, const char *ex) {
   cJSON *o = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(o, "subtitles"); char jf[96]; Played p; AioStreams ss; AioErr e;
-  if (!aioid_to_jf(type, vid, jf, sizeof jf) || !played_get(NULL, jf, &p) || aio_stream_detail(s, jf, p.source, 1, &ss, &e)) return o; /* (the version being played: the one handed out last for it) */
-  if (ss.count) { const AioSource *x = &ss.sources[0]; for (int i = 0; i < x->track_count; i++) { const AioTrack *t = &x->tracks[i]; if (strcmp(t->type, "Subtitle") || !t->url) continue;
+  if (!aioid_to_jf(type, vid, jf, sizeof jf) || !played_for_subs(jf, ex, &p) || aio_stream_detail(s, jf, p.source, 1, &ss, &e)) return o; /* (the version being played: see played_for_subs) */
+  if (ss.count) { const AioSource *x = &ss.sources[0]; /* (the named version, moved first; another only when the server no longer lists it) */ for (int i = 0; i < x->track_count; i++) { const AioTrack *t = &x->tracks[i]; if (strcmp(t->type, "Subtitle") || !t->url) continue;
       cJSON *v = cJSON_CreateObject(); char id[24]; snprintf(id, sizeof id, "aio%d", t->index); cJSON_AddStringToObject(v, "id", id); cJSON_AddStringToObject(v, "url", t->url);
       cJSON_AddStringToObject(v, "lang", t->language ? t->language : "und"); add_str(v, "label", t->title); cJSON_AddItemToArray(a, v); } }
   aio_streams_free(&ss); return o;
@@ -187,7 +202,7 @@ int aioaddon_serve(const char *url, char **body, size_t *len) {
   else if (!strcmp(seg[0], "meta")) o = meta(s, seg[1], seg[2], &st);
   else if (!strcmp(seg[0], "stream")) o = streams(s, seg[1], seg[2], 0, &st);
   else if (!strcmp(seg[0], "resume")) o = streams(s, seg[1], seg[2], 1, &st);
-  else if (!strcmp(seg[0], "subtitles")) o = subtitles(s, seg[1], seg[2]);
+  else if (!strcmp(seg[0], "subtitles")) o = subtitles(s, seg[1], seg[2], ex);
   else st = 404;
   free(s);
   if (o) { *body = cJSON_PrintUnformatted(o); cJSON_Delete(o); *len = *body ? strlen(*body) : 0; }
@@ -199,7 +214,6 @@ int aioaddon_serve(const char *url, char **body, size_t *len) {
 typedef struct { int kind; AioSession s; AioPlayReport r; char ev[24]; } Rep;
 static void rep_work(void *ud) { Rep *j = ud; if (j->kind == 0) aio_report_start(&j->s, &j->r); else if (j->kind == 1) aio_report_progress(&j->s, &j->r, j->ev); else aio_report_stop(&j->s, &j->r); }
 static void rep_done(void *ud) { Rep *j = ud; if (j->kind == 2) sb_sync_soon(1); free(j); } /* (after the stop: Continue Watching from the server again) */
-static struct { unsigned long long h; Played p; int started, state; double pos, dur, lastAt; } PL;
 static void report(int kind, const char *ev) {
   if (!PL.started || !aio_signed_in(&AIO)) return; Rep *j = calloc(1, sizeof *j); if (!j) return; j->kind = kind; j->s = AIO; if (ev) snprintf(j->ev, sizeof j->ev, "%s", ev);
   snprintf(j->r.item_id, sizeof j->r.item_id, "%s", PL.p.item); snprintf(j->r.source_id, sizeof j->r.source_id, "%s", PL.p.source); snprintf(j->r.play_session_id, sizeof j->r.play_session_id, "%s", PL.p.session);
