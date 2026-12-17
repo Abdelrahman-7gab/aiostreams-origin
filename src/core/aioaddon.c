@@ -2,6 +2,7 @@
    Stremio addon protocol answered from the user's AIOStreams server, docs/FORK_PLAN.md) and the playback reports. */
 #include "core/aioaddon.h"
 #include "core/aioid.h"
+#include "core/aiopark.h"
 #include "core/net.h"
 #include "core/stremio.h"
 #include "platform/plat.h"
@@ -199,7 +200,7 @@ int aioaddon_serve(const char *url, char **body, size_t *len) {
 typedef struct { int kind; AioSession s; AioPlayReport r; char ev[24]; } Rep;
 static void rep_work(void *ud) { Rep *j = ud; if (j->kind == 0) aio_report_start(&j->s, &j->r); else if (j->kind == 1) aio_report_progress(&j->s, &j->r, j->ev); else aio_report_stop(&j->s, &j->r); }
 static void rep_done(void *ud) { Rep *j = ud; if (j->kind == 2) sb_sync_soon(1); free(j); } /* (after the stop: Continue Watching from the server again) */
-static struct { unsigned long long h; Played p; int started, state; double pos, dur, lastAt; } PL;
+static struct { unsigned long long h; Played p; int started, state, parked; double pos, dur, lastAt, pausedAt, parkedPos; } PL; /* (parked: ended on the server after a long pause, see aiopark.h) */
 static void report(int kind, const char *ev) {
   if (!PL.started || !aio_signed_in(&AIO)) return; Rep *j = calloc(1, sizeof *j); if (!j) return; j->kind = kind; j->s = AIO; if (ev) snprintf(j->ev, sizeof j->ev, "%s", ev);
   snprintf(j->r.item_id, sizeof j->r.item_id, "%s", PL.p.item); snprintf(j->r.source_id, sizeof j->r.source_id, "%s", PL.p.source); snprintf(j->r.play_session_id, sizeof j->r.play_session_id, "%s", PL.p.session);
@@ -213,12 +214,16 @@ void aioplay_tick(const char *url, int state, double pos, double dur) {
   if (!PL.started) { if (state != 1 || pos <= 0) return; PL.started = 1; /* (playing from where it starts: a resumed one's place, not 0) */ PL.state = 1; report(0, NULL);
     if ((AIO.features & AIO_F_VERSIONS) || !AIO.is_aiostreams) { AioSource x; memset(&x, 0, sizeof x); x.id = PL.p.source; x.release = PL.p.release; x.service = PL.p.service; aio_remember_version(&AIO, PL.p.item, &x); aio_store_save(); }
     return; }
-  int was = PL.state; if (state) PL.state = state;
+  int was = PL.state; if (state) PL.state = state; double now = SDL_GetTicks() / 1000.0;
+  if (PL.parked) { if (state == 1) { PL.parked = 0; PL.pausedAt = 0; report(0, NULL); fprintf(stderr, "[aio] playing again after a long pause: a new play\n"); } return; } /* (parked: nothing until it plays) */
+  if (PL.state == 2) { if (was != 2 || PL.pausedAt <= 0) PL.pausedAt = now; } else PL.pausedAt = 0;
+  if (aioplay_park_due(PL.state, PL.pausedAt, now)) { report(2, NULL); PL.parked = 1; PL.parkedPos = PL.pos; fprintf(stderr, "[aio] paused %.0f min: the play ended on the server at %.0f s\n", AIOPLAY_PARK_S / 60, PL.pos); return; }
   if (was == 1 && state == 2) report(1, "Pause"); else if (was == 2 && state == 1) report(1, "Unpause");
   else if (state && SDL_GetTicks() / 1000.0 - PL.lastAt >= 10) report(1, "TimeUpdate");
 }
 void aioplay_end(double pos, double dur, int ended) {
   if (!PL.started) { PL.h = 0; return; }
+  if (!ended && !aioplay_end_reports(PL.parked, PL.parkedPos, pos)) { memset(&PL, 0, sizeof PL); return; } /* (ended on the server already, at this place) */
   if (dur > 0) PL.dur = dur; PL.pos = ended && PL.dur > 0 ? PL.dur : pos >= 0 ? pos : PL.pos; report(2, NULL); memset(&PL, 0, sizeof PL); }
 /* development (AIO_MOCK=1 AIO_MOCK_SIGNIN=1): signed in to the mock server, as the sign-in page would */
 void aio_mock_sign_in(void) { AioErr e; if (aio_find_server(&AIO, "mock.aio", &e) || aio_sign_in(&AIO, "mock", "mock", &e)) { fprintf(stderr, "[aio] mock sign-in failed: %s\n", e.msg); return; } aio_store_save(); fprintf(stderr, "[aio] signed in to the mock server\n"); }
