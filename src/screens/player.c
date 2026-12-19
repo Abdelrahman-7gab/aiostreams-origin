@@ -1912,7 +1912,7 @@ static void render_tray(int fresh) {
 }
 static void subs_demo(void) { /* development (SB_SUBS_DEMO=1): addon and OpenSubtitles entries, to see the list with no server */
   if (P.nAdx) return;
-  static const char *D[][4] = { { "ara", "Arabic", "SubSource", "Frozen.2013.1080p.BluRay" }, { "ara", "Arabic", "SubDL", "" }, { "eng", "English", "SubSource", "" }, { "fre", "French", "SubDL", "" }, { "spa", "Spanish", "SubSource", "" } };
+  static const char *D[][4] = { { "ara", "Arabic", "SubSource", "Frozen.2013.1080p.BluRay" }, { "ara", "Arabic", "SubDL", "" }, { "eng", "English", "SubSource", "English - Modern.Family.S05E17.1080p.WEB-DL.srt" }, { "fre", "French", "SubDL", "" }, { "spa", "Spanish", "SubSource", "" } };
   int n = 5; P.adx = calloc(n, sizeof *P.adx); for (int i = 0; i < n; i++) { SubEntry *e = &P.adx[i]; snprintf(e->lang, sizeof e->lang, "%s", D[i][0]); snprintf(e->name, sizeof e->name, "%s", D[i][1]); snprintf(e->addon, sizeof e->addon, "%s", D[i][2]); snprintf(e->label, sizeof e->label, "%s", D[i][3]); snprintf(e->url, sizeof e->url, "https://demo.invalid/a%d.srt", i); e->n = 1; e->order = i; } P.nAdx = n;
   P.ext = calloc(2, sizeof *P.ext); snprintf(P.ext[0].lang, 24, "ara"); snprintf(P.ext[0].name, 64, "Arabic"); snprintf(P.ext[0].url, sizeof P.ext[0].url, "https://demo.invalid/o0.srt");
   snprintf(P.ext[1].lang, 24, "eng"); snprintf(P.ext[1].name, 64, "English"); snprintf(P.ext[1].url, sizeof P.ext[1].url, "https://demo.invalid/o1.srt"); P.nExt = 2; P.extLoading = P.adxLoading = 0; }
@@ -3568,7 +3568,8 @@ static void studio_tab_prev(float x, float y, float w) {
     gfx_rrect(rx, y + 10, railW, h - 20, railW / 2, WHITE_A(12));
     for (int i = 0; i < 5; i++) { float iy = y + 10 + i * rh2 + rh2 / 2; if (i == 0) gfx_circle(rx + railW / 2, iy, 9, col_alpha(ACC, 200)); icon_draw(IC[i], rx + railW / 2 - 6, iy - 6, 12, WHITE_A(i == 0 ? 255 : 150)); } }
   key_hint(rtl ? x : x + w, y + h + 12, K_OK, T("Open"), WHITE_A(200), !rtl); }
-static float col_item_h(TItem *it) { if (it->tool && it->sub[0]) { if (it->hh <= 0) it->hh = 24 + 23 * 1.25f + 2 + 26 * text_wrap_count(it->sub, 6 + CPW - 18 - 24, 3, 21, 600, 0); return it->hh; }
+static float col_item_h(TItem *it) { if (it->src[0] && !it->tool) { if (it->hh <= 0) it->hh = 20 + 30 * text_wrap_count(it->lb, CPW - 76 - (it->tag[0] ? text_width(it->tag, 19, 700, 0.6f) + 30 : 0), 3, 24, 700, 0) + 6 + 30 + 14; return it->hh; } /* a subtitle in the one list: its name on up to three lines, its source badge under it */
+  if (it->tool && it->sub[0]) { if (it->hh <= 0) it->hh = 24 + 23 * 1.25f + 2 + 26 * text_wrap_count(it->sub, 6 + CPW - 18 - 24, 3, 21, 600, 0); return it->hh; }
   if (it->k == 0) { if (it->hh <= 0) it->hh = 24 + 28 * text_wrap_count(it->lb, CPW - 8, 4, 23, 400, 0); return it->hh; }
   return it->k == 1 ? 58 : it->tool ? 30 + 23 * 1.25f : it->sub[0] ? 24 + 24 * 1.25f + 2 + text_line_height(21) : 30 + 24 * 1.25f; }
 static void draw_tray(void) {
@@ -3659,10 +3660,11 @@ static void draw_tray(void) {
           right -= vw + 10; }
         if (it->tag[0]) { float tw = text_width(it->tag, 19, 700, 0.6f), pw = tw + 20, ph = 30, px = right - pw, py = yy + h / 2 - ph / 2; int lit = item_on(it); /* the format's tag: a small outlined pill at the row's end */
           gfx_ring(px, py, pw, ph, ph / 2, 1.5f, lit ? col_alpha(ACC2, 0.9f) : WHITE_A(95)); text_draw(it->tag, px + pw / 2, yy + h / 2 - text_line_height(19) / 2.0f, 19, 700, lit ? ACC2 : WHITE_A(200), 0.6f, 0, ALIGN_CENTER); right -= pw + 10; }
-        if (it->src[0]) { float tw = text_width(it->src, 19, 700, 0.6f), pw = tw + 20, ph = 30, px = right - pw, py = yy + h / 2 - ph / 2; /* where it comes from (Embedded, OpenSubtitles, an addon): the same pill */ gfx_ring(px, py, pw, ph, ph / 2, 1.5f, WHITE_A(70)); text_draw(it->src, px + pw / 2, yy + h / 2 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(170), 0.6f, 0, ALIGN_CENTER); right -= pw + 10; }
         if (it->sw) { gfx_circle(right - 9, yy + h / 2, 9, it->sw); gfx_ring(right - 18, yy + h / 2 - 9, 18, 18, 9, 2, BLACK_A(77)); right -= 18 + 10; }
         int px = it->tool ? 23 : 24;
-        if (it->sub[0] && it->tool) { float ly = yy + 12; text_draw(it->lb, tx, ly, px, 700, WHITE_A(255), 0, right - tx - 4, ALIGN_LEFT); text_draw_wrapped(it->sub, tx, ly + px * 1.25f + 2, 6 + CPW - 18 - tx, 3, 21, 600, WHITE_A(184), 0, ALIGN_LEFT, 26); } /* Auto-sync: what it did, on up to two lines */
+        if (it->src[0] && !it->tool) { float ly = yy + 20; int n = text_draw_wrapped(it->lb, tx, ly, right - tx - 4, 3, px, 700, WHITE_A(255), 0, ALIGN_LEFT, 30); /* (a long file name on up to three lines, then "...") */
+          float pw = fminf(text_width(it->src, 19, 700, 0.6f) + 20, right - tx), py = ly + n * 30 + 6; gfx_ring(tx, py, pw, 30, 15, 1.5f, WHITE_A(70)); text_draw(it->src, tx + pw / 2, py + 15 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(170), 0.6f, pw - 16, ALIGN_CENTER); }
+        else if (it->sub[0] && it->tool) { float ly = yy + 12; text_draw(it->lb, tx, ly, px, 700, WHITE_A(255), 0, right - tx - 4, ALIGN_LEFT); text_draw_wrapped(it->sub, tx, ly + px * 1.25f + 2, 6 + CPW - 18 - tx, 3, 21, 600, WHITE_A(184), 0, ALIGN_LEFT, 26); } /* Auto-sync: what it did, on up to two lines */
         else if (it->sub[0]) { float ly = yy + 12; text_draw(it->lb, tx, ly, px, 700, WHITE_A(255), 0, right - tx - 4, ALIGN_LEFT); text_draw(it->sub, tx, ly + px * 1.25f + 2, 21, 600, WHITE_A(184), 0, 6 + CPW - 18 - tx, ALIGN_LEFT); }
  /* an addon's subtitle: its addon under it */
         else text_draw(it->lb, tx, yy + h / 2 - text_line_height(px) / 2.0f, px, 700, WHITE_A(255), 0, right - tx - 4, ALIGN_LEFT);

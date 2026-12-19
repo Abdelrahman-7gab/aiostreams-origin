@@ -194,17 +194,20 @@ static const char *rowTag; /* the next row's format tag ("PGS", "ASS", "VobSub",
 static int rowVwt; /* the next row's value weight (a font row's: its value in that font), then the usual again */
 static float row_item(float x, float y, float w, const char *lb, const char *sub, const char *vl, int on, int spin, PFn fn, int a, int b) {
   int shown = rowShown; rowShown = -1; int vwt = rowVwt ? rowVwt : 700; rowVwt = 0; int lit = shown >= 0 ? shown : on; const char *tag = rowTag && *rowTag ? rowTag : NULL; rowTag = NULL; const char *src = rowSrc && *rowSrc ? rowSrc : NULL; rowSrc = NULL;
-  int nl = sub && *sub ? text_wrap_count(sub, w - 130, 2, 26, 500, 0) : 0; float h = 92 + nl * 32 + (src ? 42 : 0); if (y + h < 0 || y > SB_H) return h + 10;
+  int nl = sub && *sub ? text_wrap_count(sub, w - 130, 2, 26, 500, 0) : 0;
+  float tgw0 = tag ? text_width(tag, 20, 800, 0.4f) + 22 + 12 : 0; float lbAv = w - 30 - (on || spin ? 96 : 30) - tgw0; int ln = vl && *vl ? 1 : text_wrap_count(lb, lbAv, 3, 34, lit ? 800 : 600, 0); float ex = (ln - 1) * 40; /* (a long name, a subtitle's file name: up to three lines, then "..."; a word longer than the line is cut across them) */
+  float h = 92 + ex + nl * 32 + (src ? 42 : 0); if (y + h < 0 || y > SB_H) return h + 10;
   float pk = ppress(x, y, w, h); gfx_rrect(x, y, w, h, 18, lit ? col_alpha(ACC, 0.26f) : WHITE_A(pk > 0 ? (int)(14 + 20 * pk) : 8));
   float vw = vl && *vl ? text_width(vl, 28, vwt, 0) : 0, room = 150 + vw + (on && vw > 0 ? 56 : 0);
   if (vw > 0) { float lbw = text_width(lb, 34, lit ? 800 : 600, 0); /* (a narrow tray: the name whole, the value shortened, never the name gone to "..."; room kept for a tick or a spinner beside the value) */
     if (lbw > w - room) { float ex = spin ? 56 : on ? 80 : 0, avail = w - 84 - ex; if (lbw + vw > avail) { float vmax = fmaxf(avail - lbw, avail * 0.4f); if (vmax < vw) vw = vmax; } room = 84 + vw + ex; } }
   float tgw = tag ? text_width(tag, 20, 800, 0.4f) + 22 : 0; /* (the format's pill after the name, the name shortened for it, never the pill) */
-  text_draw(lb, x + 30, y + 24, 34, lit ? 800 : 600, WHITE_A(lit ? 255 : 230), 0, w - room - (tag ? tgw + 12 : 0), ALIGN_START);
+  if (ln > 1) { room = w - lbAv - (tag ? tgw + 12 : 0); text_draw_wrapped(lb, x + 30, y + 24, lbAv, 3, 34, lit ? 800 : 600, WHITE_A(lit ? 255 : 230), 0, ALIGN_START, 40); }
+  else text_draw(lb, x + 30, y + 24, 34, lit ? 800 : 600, WHITE_A(lit ? 255 : 230), 0, w - room - (tag ? tgw + 12 : 0), ALIGN_START);
   if (tag) { float lw = fminf(text_width(lb, 34, lit ? 800 : 600, 0), w - room - tgw - 12), tx = x + 30 + lw + 12, th = 32, ty = y + 24 + text_line_height(34) / 2.0f - th / 2;
     gfx_rrect(tx, ty, tgw, th, 9, WHITE_A(lit ? 34 : 20)); gfx_ring(tx, ty, tgw, th, 9, 1, WHITE_A(lit ? 70 : 44)); text_draw(tag, tx + tgw / 2, ty + th / 2 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(lit ? 250 : 200), 0.4f, 0, ALIGN_CENTER); }
-  if (nl) text_draw_wrapped(sub, x + 30, y + 70, w - 130, 2, 26, 500, WHITE_A(150), 0, ALIGN_START, 32);
-  if (src) { float sw2 = fminf(text_width(src, 20, 800, 0.4f) + 22, w - 130), sy2 = y + 74 + nl * 32; /* the source: the same pill, on its own line under the name */
+  if (nl) text_draw_wrapped(sub, x + 30, y + 70 + ex, w - 130, 2, 26, 500, WHITE_A(150), 0, ALIGN_START, 32);
+  if (src) { float sw2 = fminf(text_width(src, 20, 800, 0.4f) + 22, w - 130), sy2 = y + 74 + ex + nl * 32; /* the source: the same pill, on its own line under the name */
     gfx_ring(x + 30, sy2, sw2, 32, 9, 1, WHITE_A(lit ? 70 : 44)); text_draw(src, x + 30 + sw2 / 2, sy2 + 16 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(lit ? 235 : 175), 0.4f, sw2 - 16, ALIGN_CENTER); }
   if (vl && *vl) text_draw(vl, x + w - 30, y + h / 2 - text_line_height(28) / 2.0f, 28, vwt, ACC2, 0, vw + 1, ALIGN_END);
   if (spin) spinner(x + w - 52 - (vw > 0 ? vw + 20 : 0), y + h / 2, 16); else if (on) icon_draw("ph_check", x + w - 70 - (vw > 0 ? vw + 16 : 0), y + h / 2 - 24, 48, ACC2); /* (beside its count, never on it) */
@@ -373,11 +376,13 @@ static float src_chips(float px, float top, float pw) { /* a tab per addon (the 
 static int lines_of(const char *t, const char **st, int *len, int max) { int n = 0; while (t && *t && n < max) { const char *e = strchr(t, '\n'); int l = e ? (int)(e - t) : (int)strlen(t); while (l && (t[l - 1] == ' ' || t[l - 1] == '\r')) l--; st[n] = t; len[n++] = l; if (!e) break; t = e + 1; } while (n && !len[n - 1]) n--; return n; }
 static float src_card(float x, float y, float w, int i, const char *nm, const char *tt, int on, float lt) {
   const char *ns[6], *ds[14]; int nl[6], dl[14], nn = lines_of(nm, ns, nl, 6), nd = lines_of(tt, ds, dl, 14);
-  float lh = 30, h = (nd > nn ? nd : nn) * lh + 32; if (h < 104) h = 104; if (y + h < lt - 20 || y > SB_H) return h + 10;
+  char b[400]; float lw = 230; for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); lw = fmaxf(lw, text_width(b, 25, 800, 0) + 52); } lw = fminf(lw, w * 0.42f); /* the name column: as wide as the name needs, up to 42 % (a formatter's long name, its size kept) */
+  int nw = 0; for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); nw += text_wrap_count(b, lw - 30, 3, 25, 800, 0); } /* (each line wrapped to three, "..." only past that) */
+  float lh = 30, h = (nd > nw ? nd : nw) * lh + 32; if (h < 104) h = 104; if (y + h < lt - 20 || y > SB_H) return h + 10;
   float pk = ppress(x, y, w, h), k = 1 - 0.015f * pk; gfx_scale_push(k, k, x + w / 2, y + h / 2);
   gfx_rrect(x, y, w, h, 22, on ? col_alpha(ACC, 0.24f) : WHITE_A(pk > 0 ? (int)(12 + 22 * pk) : 9)); if (on) gfx_ring(x, y, w, h, 22, 2, col_alpha(ACC, 0.9f));
-  float lw = 230, ny = y + h / 2 - nn * lh / 2; char b[400];
-  for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); text_draw(b, x + 22, ny + q * lh + 2, 25, 800, WHITE_A(on ? 255 : 240), 0, lw - 30, ALIGN_START); }
+  float ny = y + h / 2 - nw * lh / 2;
+  for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); ny += lh * text_draw_wrapped(b, x + 22, ny + 2, lw - 30, 3, 25, 800, WHITE_A(on ? 255 : 240), 0, ALIGN_START, lh); }
   gfx_rect(x + lw, y + 18, 1.5f, h - 36, WHITE_A(30));
   float tx = x + lw + 20, tw = x + w - tx - (on ? 70 : 20), dy = y + h / 2 - nd * lh / 2;
   for (int q = 0; q < nd; q++) { snprintf(b, sizeof b, "%.*s", dl[q], ds[q]); text_draw(b, tx, dy + q * lh + 3, 22, 500, WHITE_A(on ? 235 : 200), 0, tw, ALIGN_START); }
