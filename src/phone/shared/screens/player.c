@@ -110,7 +110,7 @@ static float kf(double at, float dur, const float *c, float delay) { if (!at) re
 /* ---- state ---- */
 #define MAXBTN 12 /* (an episode has 9: play, next, beginning, episodes, sources, subtitles, audio, speed, size; at 8 the ninth wrote over the motions after the row: a crash, 2026-11-20) */
 #define MAXROW 64
-typedef struct { int k; /* 0 note 1 skel 2 ep 3 src 4 chip; ls: a subtitle row's list, 1 OpenSubtitles 2 the addons' */ char lb[200], sub[120], ov[300], th[512], vl[48], tag[12]; int on, spin, tool, hid, grey; int i, ls; const cJSON *v; Stream *st; char u[1024]; float d, hh, ww, vw; uint32_t sw; int vwt; } TItem; /* vwt: the value's weight (0: 700), a font row's in its own font */ /* hh, ww, vw: measured on first draw (items are made fresh, zeroed) */
+typedef struct { int k; /* 0 note 1 skel 2 ep 3 src 4 chip; ls: a subtitle row's list, 1 OpenSubtitles 2 the addons' */ char lb[200], sub[120], ov[300], th[512], vl[48], tag[12], src[32]; int on, spin, tool, hid, grey; int i, ls; const cJSON *v; Stream *st; char u[1024]; float d, hh, ww, vw; uint32_t sw; int vwt; } TItem; /* vwt: the value's weight (0: 700), a font row's in its own font */ /* hh, ww, vw: measured on first draw (items are made fresh, zeroed) */
 typedef struct { char title[64], vl[32]; TItem *items; int n; } TCol;
 #define SRC_G 32 /* addons the sources tray lists (each its tab; it was 16, more were left out) */
 typedef struct { double s; char nm[96]; } PChap; /* a chapter: where it starts, its name ("" when only numbered) */
@@ -520,7 +520,7 @@ static void try_resume(void) {
 }
 
 /* ---- subtitles ---- */
-static const char *want_sub(void) { return store_get("subsLang", "eng"); }
+static const char *want_sub(void) { const char *d = getenv("SB_SUBS_PREF"); return d && *d ? d : store_get("subsLang", "eng"); } /* (SB_SUBS_PREF: development, a preferred language without touching the settings) */
 /* Settings > Subtitles > Subtitle preference: Forced only = a film starts with a forced track in that language (only
    the lines in another language and the signs), or none; All subtitles = as always (PR #50) */
 static int want_forced(void) { return !strcmp(store_get("subsMode", "all"), "forced"); }
@@ -597,7 +597,7 @@ static void fmt_probe_one(const char *u) { char tg[16]; sub_tag_url_(u, tg, size
 static void fmt_probe_tick(void) { /* only while the subtitles' list is open, for the language it shows: what the viewer is looking at */
   if (P.isTrailer || P.mode != 2 || P.tray.kind != 4 || probesOut >= 3 || probesFilm >= 15) return;
   static double at; if (now_() - at < 0.25) return; at = now_(); /* (four looks a second, never every frame) */
-  const char *w = P.tray.tab == 1 && P.subLang[0] ? P.subLang : want_sub(); if (!w || !*w) return;
+  const char *w = P.tray.tab == 0 && P.subLang[0] ? P.subLang : want_sub(); if (!w || !*w) return;
   for (int i = 0; i < P.nExt && probesOut < 3 && probesFilm < 15; i++) if (lang_match(P.ext[i].lang, w)) fmt_probe_one(P.ext[i].url);
   for (int i = 0; i < P.nAdx && probesOut < 3 && probesFilm < 15; i++) if (lang_match(P.adx[i].lang, w)) fmt_probe_one(P.adx[i].url); }
 
@@ -844,6 +844,9 @@ static void load_addon_subs(int n) { if (!P.type[0] || !P.vid[0] || P.isTrailer 
    others: listed as soon as its head is read, their lines follow); else the ones the TV's pipeline reports, which it
    draws itself (their numbers are the same: the order among the file's subtitle tracks). Asked every second until
    settled; the tray is redrawn only when the list changes */
+static void subs_demo_emb(void) { /* development (SB_SUBS_DEMO=1): three tracks for a file that has none */
+  { static const char *E[][2] = { { "ara", "" }, { "eng", "English SDH" }, { "fre", "" } }; for (int i = 0; i < 3; i++) { memset(&P.emb[i], 0, sizeof P.emb[i]); snprintf(P.emb[i].lang, 16, "%s", E[i][0]); snprintf(P.emb[i].name, 64, "%s", E[i][1]); P.emb[i].idx = 100 + i; } P.nEmb = 3; P.embKnown = 1; }
+}
 static void load_emb_tracks(void) {
   int st = mkv ? mkv_state(mkv) : MKV_FALLBACK; unsigned sig = 0; for (int i = 0; i < P.nEmb; i++) sig = sig * 31 + (unsigned)P.emb[i].idx + 7; sig = sig * 3 + (unsigned)P.nEmb + (unsigned)P.embKnown * 101;
   if (mkv && st != MKV_FALLBACK && !mkv_listed(mkv)) return; /* the file's head is still being read */
@@ -851,7 +854,7 @@ static void load_emb_tracks(void) {
     for (int i = 0; i < n && k < 16; i++) { const char *tg = sub_codec_tag(t[i].codec); int pic = !t[i].text && *tg && strcmp(tg, "ASS"); if (!t[i].text && !pic) continue; /* (pictures listed too: the TV draws them, by the same order the text tracks go to it by) */
       embKind[k] = pic ? 3 : strstr(t[i].codec, "ASS") || strstr(t[i].codec, "SSA") ? 2 : 1; snprintf(embTag[k], sizeof embTag[k], "%s", tg); VidTrack *v = &P.emb[k++]; memset(v, 0, sizeof *v); snprintf(v->lang, sizeof v->lang, "%s", t[i].lang); snprintf(v->name, sizeof v->name, "%s", t[i].name); v->idx = t[i].n; v->forced = t[i].forced; }
     P.nEmb = k; P.embKnown = 1; P.mkvTracksOk = 1; }
-  else { P.nEmb = video_text_tracks(P.emb, 16); memset(embKind, 0, sizeof embKind); memset(embTag, 0, sizeof embTag); P.mkvTracksOk = 0; if (P.nEmb || video_live()) P.embKnown = 1;
+  else { P.nEmb = video_text_tracks(P.emb, 16); memset(embKind, 0, sizeof embKind); memset(embTag, 0, sizeof embTag); if (!P.nEmb && getenv("SB_SUBS_DEMO")) subs_demo_emb(); P.mkvTracksOk = 0; if (P.nEmb || video_live()) P.embKnown = 1;
     if (mkv && mkv_listed(mkv)) { MkvTrack t[16]; int n = mkv_tracks(mkv, t, 16); /* (the TV's list names no format: the file's own tracks do, by their order, where the file could be read) */
       for (int i = 0; i < P.nEmb; i++) for (int j = 0; j < n; j++) if (t[j].n == P.emb[i].idx) { const char *tg = sub_codec_tag(t[j].codec); snprintf(embTag[i], sizeof embTag[i], "%s", tg); if (!t[j].text && *tg && strcmp(tg, "ASS")) embKind[i] = 3; } } }
   unsigned sig2 = 0; for (int i = 0; i < P.nEmb; i++) sig2 = sig2 * 31 + (unsigned)P.emb[i].idx + 7; sig2 = sig2 * 3 + (unsigned)P.nEmb + (unsigned)P.embKnown * 101;
@@ -1857,16 +1860,16 @@ static void tray_data(void) {
     TCol *c1 = &P.tray.cols[0], *c2 = &P.tray.cols[1], *c3 = &P.tray.cols[2], *c4 = &P.tray.cols[3]; P.tray.ncols = 4;
     /* the tabs: Subtitles, the addons' when there are any, then Style (size, colour, background, position and the delay,
        for whichever subtitle is on): each tab two columns, the tray narrower for it. A trailer: one list, as before */
-    int addonsTab = 0, styleTab = 0, studioTab = 0;
-    if (!P.isTrailer) { int ad = P.nSubAddons > 0 || P.nAdx > 0; P.tray.ntabs = 0; snprintf(P.tray.tabs[P.tray.ntabs++], 48, "%s", T("Subtitles")); if (ad) snprintf(P.tray.tabs[P.tray.ntabs++], 48, "%s", T("Addons")); snprintf(P.tray.tabs[P.tray.ntabs++], 48, "%s/%s", T("Style"), T("Delay")); /* both on that tab: "Style/Delay", no wider than it needs */
+    int styleTab = 0, studioTab = 0;
+    if (!P.isTrailer) { P.tray.ntabs = 0; snprintf(P.tray.tabs[P.tray.ntabs++], 48, "%s", T("Subtitles")); snprintf(P.tray.tabs[P.tray.ntabs++], 48, "%s/%s", T("Style"), T("Delay")); /* both on that tab: "Style/Delay", no wider than it needs */
       if (STUDIO_TAB) snprintf(P.tray.tabs[P.tray.ntabs++], 48, "%s", T("Player Studio")); /* (the studio its own tab: every style, over the paused film) */
-      if (P.tray.tab >= P.tray.ntabs) P.tray.tab = 0; addonsTab = ad && P.tray.tab == 1; styleTab = P.tray.tab == P.tray.ntabs - 1 - STUDIO_TAB; studioTab = STUDIO_TAB && P.tray.tab == P.tray.ntabs - 1; } else P.tray.tab = 0;
+      if (P.tray.tab >= P.tray.ntabs) P.tray.tab = 0; styleTab = P.tray.tab == P.tray.ntabs - 1 - STUDIO_TAB; studioTab = STUDIO_TAB && P.tray.tab == P.tray.ntabs - 1; } else P.tray.tab = 0;
     snprintf(c3->title, 64, "%s", T("Style")); snprintf(c4->title, 64, "%s", T("Delay"));
     { char dl[24]; snprintf(dl, sizeof dl, "%s%.2f", P.subDelay > 0 ? "+" : "", P.subDelay); snprintf(c4->vl, 32, "%s", T1("{n} s", "n", dl)); }
     TItem *x; TCol *cs = c3, *cd = c4; /* where the style and the delay go: their own tab, or (a trailer) beside the list */
     if (studioTab) { snprintf(c1->title, 64, "%s", T("Player Studio")); x = col_add(c1, 0); snprintf(x->lb, 200, "%s", T("Subtitles, seek bar, picture size and skips, tried out on a film.")); c2->title[0] = 0; } /* (its tab is the button: OK or a click on it opens the studio; under it a line and a small picture of the style: studio_tab_prev) */
     else if (styleTab) { cs = c1; cd = c2; snprintf(c1->title, 64, "%s", T("Style")); snprintf(c2->title, 64, "%s", T("Delay")); { char dl[24]; snprintf(dl, sizeof dl, "%s%.2f", P.subDelay > 0 ? "+" : "", P.subDelay); snprintf(c2->vl, 32, "%s", T1("{n} s", "n", dl)); } }
-    else if (!addonsTab) {
+    else if (P.isTrailer) {
       snprintf(c1->title, 64, "%s", P.isTrailer ? T("Subtitles") : T("In the file")); snprintf(c2->title, 64, "%s", P.isTrailer ? T("Languages") : "OpenSubtitles");
       x = col_add(c1, 4); snprintf(x->lb, 200, "%s", T("Off")); x->on = !strcmp(P.curSub, "off"); snprintf(x->u, 1024, "off");
       if (!P.isTrailer) { if (!P.embKnown && !P.nEmb) { col_add(c1, 1); col_add(c1, 1); } /* the file's head is still being read */ else if (!P.nEmb) { x = col_add(c1, 0); snprintf(x->lb, 200, "%s", T("None in this file")); } else for (int i = 0; i < P.nEmb; i++) { x = col_add(c1, 4); emb_label(i, x->lb, 200); sub_tag_emb(i, x->tag, sizeof x->tag); x->i = P.emb[i].idx; if (i < 16 && embKind[i] == 3 && P.dts.conv && !pics_ours(i)) x->grey = 1; /* (converted here: that stream carries no subtitle track for the TV to draw) */ char k[16]; snprintf(k, sizeof k, "emb:%d", P.emb[i].idx); x->on = !strcmp(P.curSub, k); x->spin = x->on && SL.wait; snprintf(x->u, 1024, "%s", k); } }
@@ -1875,28 +1878,38 @@ static void tray_data(void) {
       for (int i = 0; i < P.nExt; i++) { int same = 0; for (int j = 0; j < P.nExt; j++) if (!strcmp(P.ext[j].lang, P.ext[i].lang)) same++; x = col_add(c2, 4); sub_tag_url(P.ext[i].url, x->tag, sizeof x->tag); if (same > 1) snprintf(x->lb, 200, "%s %d", T(P.ext[i].name), P.ext[i].n); /* the page's two spaces show as one */ else snprintf(x->lb, 200, "%s", T(P.ext[i].name)); tag_forced(x->lb, 200, P.ext[i].forced); x->on = i == onExt; x->spin = x->on && SL.wait; x->ls = 1; x->i = i; snprintf(x->u, 1024, "%s", P.ext[i].url); }
       if (!c2->n) { if (P.extLoading && !P.isTrailer) { col_add(c2, 1); col_add(c2, 1); col_add(c2, 1); } else { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
     } else {
-      /* the addons' tab: their languages (the one you read first, then by name), and the chosen language's subtitles
-         from every addon, each with its addon's name */
-      const char *w = want_sub(); char keys[64][24], names[64][64], onKey[24] = ""; int cnt[64], nk = 0, onAdx = sub_row(2, P.adx, P.nAdx);
-      if (onAdx >= 0) subs_lang_canon(P.adx[onAdx].lang, onKey, sizeof onKey);
-      for (int i = 0; i < P.nAdx; i++) { const SubEntry *e = &P.adx[i]; char k[24]; subs_lang_canon(e->lang, k, sizeof k); int f = -1; for (int q = 0; q < nk; q++) if (!strcmp(keys[q], k)) f = q;
-        if (f < 0 && nk < 64) { f = nk++; snprintf(keys[f], 24, "%s", k); snprintf(names[f], 64, "%s", T(e->name)); cnt[f] = 0; } if (f >= 0) cnt[f]++; }
+      /* one list: the languages beside (Off first, then the one you read, then by name); under the chosen language the
+         file's own tracks first, then OpenSubtitles, then the addons', each with a badge saying where it comes from */
+      const char *w = want_sub(); char keys[64][24], names[64][64], onKey[24] = ""; int cnt[64], nk = 0, onExt = sub_row(1, P.ext, P.nExt), onAdx = sub_row(2, P.adx, P.nAdx);
+      if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb; i++) if (P.emb[i].idx == en) subs_lang_canon(P.emb[i].lang, onKey, sizeof onKey); }
+      else if (onExt >= 0) subs_lang_canon(P.ext[onExt].lang, onKey, sizeof onKey); else if (onAdx >= 0) subs_lang_canon(P.adx[onAdx].lang, onKey, sizeof onKey);
+      for (int s = 0; s < 3; s++) { int n = s == 0 ? P.nAdx : s == 1 ? P.nExt : P.nEmb; /* (the lists' own language names first; the file's tracks' names last) */
+        for (int i = 0; i < n; i++) { char k[24]; const char *nm;
+          if (s < 2) { const SubEntry *se = s == 0 ? &P.adx[i] : &P.ext[i]; subs_lang_canon(se->lang, k, sizeof k); nm = T(se->name); }
+          else { subs_lang_canon(P.emb[i].lang, k, sizeof k); nm = *lang_name(P.emb[i].lang) ? lang_name(P.emb[i].lang) : T("Other"); }
+          int f = -1; for (int q = 0; q < nk; q++) if (!strcmp(keys[q], k)) f = q;
+          if (f < 0 && nk < 64) { f = nk++; snprintf(keys[f], 24, "%s", k); snprintf(names[f], 64, "%s", nm); cnt[f] = 0; } if (f >= 0) cnt[f]++; } }
       for (int a = 1; a < nk; a++) for (int b = a; b > 0; b--) { int pa = lang_match(keys[b - 1], w), pb = lang_match(keys[b], w); if (pb > pa || (pb == pa && strcasecmp(names[b - 1], names[b]) > 0)) { char t1[24], t2[64]; int tc = cnt[b]; snprintf(t1, 24, "%s", keys[b]); snprintf(t2, 64, "%s", names[b]); snprintf(keys[b], 24, "%s", keys[b - 1]); snprintf(names[b], 64, "%s", names[b - 1]); cnt[b] = cnt[b - 1]; snprintf(keys[b - 1], 24, "%s", t1); snprintf(names[b - 1], 64, "%s", t2); cnt[b - 1] = tc; } else break; }
       int have = 0; for (int q = 0; q < nk; q++) if (!strcmp(keys[q], P.subLang)) have = 1;
-      if (!have) { int pick = -1; /* the language of the subtitle on, else the one you read, else the first */
+      if (!have) { int pick = -1; /* the language of the subtitle on, else the one you read (sorted first) */
         if (onKey[0]) for (int q = 0; q < nk; q++) if (!strcmp(keys[q], onKey)) pick = q;
         if (pick < 0 && nk) pick = 0; if (pick >= 0) snprintf(P.subLang, sizeof P.subLang, "%s", keys[pick]); }
       snprintf(c1->title, 64, "%s", T("Language")); c2->title[0] = 0;
+      x = col_add(c1, 4); snprintf(x->lb, 200, "%s", T("Off")); x->on = !strcmp(P.curSub, "off"); snprintf(x->u, 1024, "off");
       for (int q = 0; q < nk; q++) { x = col_add(c1, 4); snprintf(x->lb, 200, "%s", names[q]); snprintf(x->vl, 48, "%d", cnt[q]); snprintf(x->u, 1024, "lang:%s", keys[q]); x->on = !strcmp(keys[q], P.subLang); if (x->on) snprintf(c2->title, 64, "%s", names[q]);
         if (onKey[0] && !strcmp(onKey, keys[q])) x->d = 1; } /* d: the tick (a subtitle of this language is on); on: the language shown beside */
-      if (!nk) { if (P.adxLoading) { col_add(c1, 1); col_add(c1, 1); col_add(c1, 1); } else { x = col_add(c1, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
+      if (!nk) { if (!P.embKnown || P.extLoading || P.adxLoading) { col_add(c1, 1); col_add(c1, 1); } else { x = col_add(c1, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
       if (!c2->title[0]) snprintf(c2->title, 64, "%s", T("Subtitles"));
+      for (int i = 0; i < P.nEmb; i++) { char kk[24]; if (strcmp(subs_lang_canon(P.emb[i].lang, kk, sizeof kk), P.subLang)) continue; x = col_add(c2, 4); emb_label(i, x->lb, 200); sub_tag_emb(i, x->tag, sizeof x->tag); x->i = P.emb[i].idx; if (i < 16 && embKind[i] == 3 && P.dts.conv && !pics_ours(i)) x->grey = 1; /* (converted here: that stream carries no subtitle track for the TV to draw) */ char k[16]; snprintf(k, sizeof k, "emb:%d", P.emb[i].idx); x->on = !strcmp(P.curSub, k); x->spin = x->on && SL.wait; snprintf(x->u, 1024, "%s", k); snprintf(x->src, sizeof x->src, "%s", T("Embedded")); }
+      for (int i = 0; i < P.nExt; i++) { char k[24]; if (strcmp(subs_lang_canon(P.ext[i].lang, k, sizeof k), P.subLang)) continue;
+        int same = 0; for (int j = 0; j < P.nExt; j++) if (!strcmp(P.ext[j].lang, P.ext[i].lang)) same++;
+        x = col_add(c2, 4); sub_tag_url(P.ext[i].url, x->tag, sizeof x->tag); if (same > 1) snprintf(x->lb, 200, "%s %d", T(P.ext[i].name), P.ext[i].n); else snprintf(x->lb, 200, "%s", T(P.ext[i].name));
+        tag_forced(x->lb, 200, P.ext[i].forced); snprintf(x->src, sizeof x->src, "OpenSubtitles"); x->on = i == onExt; x->spin = x->on && SL.wait; x->ls = 1; x->i = i; snprintf(x->u, 1024, "%s", P.ext[i].url); }
       for (int i = 0; i < P.nAdx; i++) { const SubEntry *e = &P.adx[i]; char k[24]; if (strcmp(subs_lang_canon(e->lang, k, sizeof k), P.subLang)) continue;
         int same = 0; for (int j = 0; j < P.nAdx; j++) { char k2[24]; if (P.adx[j].order == e->order && !strcmp(subs_lang_canon(P.adx[j].lang, k2, sizeof k2), k)) same++; }
         x = col_add(c2, 4); sub_tag_url(e->url, x->tag, sizeof x->tag); if (e->label[0]) snprintf(x->lb, 200, "%s", e->label); else if (same > 1) snprintf(x->lb, 200, "%s %d", T(e->name), e->n); else snprintf(x->lb, 200, "%s", T(e->name));
-        tag_forced(x->lb, 200, e->forced); snprintf(x->sub, 120, "%s", e->addon); x->on = i == onAdx; x->spin = x->on && SL.wait; x->ls = 2; x->i = i; snprintf(x->u, 1024, "%s", e->url); }
-      if (!c2->n && nk) { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); }
-      else if (!c2->n && P.adxLoading) { col_add(c2, 1); col_add(c2, 1); }
+        tag_forced(x->lb, 200, e->forced); snprintf(x->src, sizeof x->src, "%s", e->addon); x->on = i == onAdx; x->spin = x->on && SL.wait; x->ls = 2; x->i = i; snprintf(x->u, 1024, "%s", e->url); }
+      if (!c2->n) { if (!P.embKnown || P.extLoading || P.adxLoading) { col_add(c2, 1); col_add(c2, 1); } else if (nk) { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
     }
     if (!P.isTrailer) P.tray.ncols = studioTab ? 1 : 2; /* (the lists alone, or the style and the delay; the studio's tab one column) */
     if (styleTab || P.isTrailer) {
@@ -1984,12 +1997,18 @@ static void render_tray(int fresh) {
   }
   tm_after();
 }
+static void subs_demo(void) { /* development (SB_SUBS_DEMO=1): addon and OpenSubtitles entries, to see the list with no server */
+  if (P.nAdx) return;
+  static const char *D[][4] = { { "ara", "Arabic", "SubSource", "Frozen.2013.1080p.BluRay" }, { "ara", "Arabic", "SubDL", "" }, { "eng", "English", "SubSource", "" }, { "fre", "French", "SubDL", "" }, { "spa", "Spanish", "SubSource", "" } };
+  int n = 5; P.adx = calloc(n, sizeof *P.adx); for (int i = 0; i < n; i++) { SubEntry *e = &P.adx[i]; snprintf(e->lang, sizeof e->lang, "%s", D[i][0]); snprintf(e->name, sizeof e->name, "%s", D[i][1]); snprintf(e->addon, sizeof e->addon, "%s", D[i][2]); snprintf(e->label, sizeof e->label, "%s", D[i][3]); snprintf(e->url, sizeof e->url, "https://demo.invalid/a%d.srt", i); e->n = 1; e->order = i; } P.nAdx = n;
+  P.ext = calloc(2, sizeof *P.ext); snprintf(P.ext[0].lang, 24, "ara"); snprintf(P.ext[0].name, 64, "Arabic"); snprintf(P.ext[0].url, sizeof P.ext[0].url, "https://demo.invalid/o0.srt");
+  snprintf(P.ext[1].lang, 24, "eng"); snprintf(P.ext[1].name, 64, "English"); snprintf(P.ext[1].url, sizeof P.ext[1].url, "https://demo.invalid/o1.srt"); P.nExt = 2; P.extLoading = P.adxLoading = 0; }
 static int subTab; /* the subtitle tab last used (kept while the app runs) */
 static void open_tray(int kind) {
   if (kind != 2 && kind != 5) srcs_free(); else { mo_set(&SR.y, 0); mo_set(&SR.plA, 0); P.tray.tab = 0; SR.moved = 0; }
   P.mode = 2; memset(&P.tray.row, 0, sizeof P.tray.row); P.tray.kind = kind; P.tray.idx = -1; P.tray.zone = 0; P.tray.onBtn = 0; P.tray.n = 0; P.tray.ntabs = 0;
   if (kind == 1) P.tray.season = season_of(P.vid);
-  if (kind == 4) { load_emb_tracks(); pics_preload(1); P.tray.tab = subTab; P.tray.zone = 1; } /* the subtitles open on their tabs (kept when there are any) */
+  if (kind == 4) { load_emb_tracks(); if (getenv("SB_SUBS_DEMO")) subs_demo(); pics_preload(1); P.tray.tab = subTab; P.tray.zone = 1; } /* the subtitles open on their tabs (kept when there are any) */
   tm_reset(); TM.quiet = 1; render_tray(1); TM.quiet = 0;
   tray_origin();
   /* it starts small at its button and grows (the closing motion is set by the classes, see css()) */
@@ -2117,7 +2136,7 @@ static void dly_key(int k) {
 static void style_open(int kind) { close_tray(); P.osd = 0; P.mode = 5; P.styK = kind; P.posAt = 0; mo_to(&P.posA, 1, .28f, C_OUT, 0); }
 static void pos_open(void) { style_open(0); }
 static void style_back(int kind) { /* the subtitle tray again, its Style tab, the row of the style just set */
-  subTab = (P.nSubAddons > 0 || P.nAdx > 0) ? 2 : 1; show_osd(1); open_tray(4); P.tray.zone = 2; P.tray.c = 0; /* (the controls with it, as it was opened: a tray never floats alone) */
+  subTab = 1; show_osd(1); open_tray(4); P.tray.zone = 2; P.tray.c = 0; /* (the controls with it, as it was opened: a tray never floats alone) */
   static const char *const U[7] = { "pos", "size", "color", "bg", "bright", "font", "fontar" }; TCol *c = &P.tray.cols[0]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, U[kind >= 0 && kind < 7 ? kind : 0])) P.tray.r[0] = i; }
 static int style_idx(void) { int c = color_idx(); return P.styK == 1 ? size_idx() : P.styK == 2 ? (c < 0 ? 0 : c) : P.styK == 4 ? bright_idx() : P.styK == 5 ? subfont_lat() : P.styK == 6 ? subfont_ar() : bg_idx(); }
 static int style_n(void) { return P.styK == 1 ? SUB_NSIZES : P.styK == 4 ? 4 : P.styK >= 5 ? SUBF_N : 3; }
@@ -2144,7 +2163,7 @@ int player_to_preview(int anim);
 static void back(void) {
   if (P.closing) return;
   if (P.mode == 2) { tray_back(); return; }
-  if (P.mode == 4) { dly_close(); if (!P.isTrailer) { subTab = (P.nSubAddons > 0 || P.nAdx > 0) ? 2 : 1; open_tray(4); P.tray.zone = 2; P.tray.c = 1; TCol *c = &P.tray.cols[1]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, "dlyopen")) P.tray.r[1] = i; } return; } /* Back: the tray again, on Adjust */
+  if (P.mode == 4) { dly_close(); if (!P.isTrailer) { subTab = 1; open_tray(4); P.tray.zone = 2; P.tray.c = 1; TCol *c = &P.tray.cols[1]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, "dlyopen")) P.tray.r[1] = i; } return; } /* Back: the tray again, on Adjust */
   if (P.mode == 5) { int k = P.styK; pos_close(); if (!P.isTrailer) style_back(k); return; } /* Back: the tray again, on that style */
   if (P.mode == 6) { if (!hub_back()) { hub_close(); P.mode = 0; } return; }
 #ifdef SB_PHONE
@@ -3663,7 +3682,7 @@ static float item_w(TItem *it, int ak) {
   if (it->k == 0) return it->ww = 20 + text_width(it->lb, 24, 400, 0) + (it->spin ? 34 : 0);
   if (it->k == 2) return 336; if (it->k == 3) return 400;
   float tw = text_width(it->lb, 27, 700, 0), sw = it->sub[0] ? text_width(it->sub, 23, 600, 0) : 0; /* (a chip's two lines: the wider one) */
-  float w = 20 + (it->tool ? 0 : 36) + (tw > sw ? tw : sw) + (it->vl[0] ? 16 + text_width(it->vl, 22, it->vwt ? it->vwt : 700, 0) : 0) + (it->tag[0] ? 14 + 20 + text_width(it->tag, 19, 700, 0.6f) : 0) + (it->sw ? 14 + 22 : 0) + 28; (void)ak;
+  float w = 20 + (it->tool ? 0 : 36) + (tw > sw ? tw : sw) + (it->vl[0] ? 16 + text_width(it->vl, 22, it->vwt ? it->vwt : 700, 0) : 0) + (it->tag[0] ? 14 + 20 + text_width(it->tag, 19, 700, 0.6f) : 0) + (it->src[0] ? 14 + 20 + text_width(it->src, 19, 700, 0.6f) : 0) + (it->sw ? 14 + 22 : 0) + 28; (void)ak;
   return it->ww = w < 240 ? 240 : w;
 }
 /* the "Playing" tag, upper-cased and measured once per language */
@@ -3698,6 +3717,7 @@ static void draw_card(TItem *it, float x, float y, float w, float h, int f) {
   float right = x + w - 26; if (it->vl[0]) { if (it->vw <= 0) it->vw = text_width(it->vl, 22, it->vwt ? it->vwt : 700, 0); float vw = it->vw; text_draw(it->vl, right, y + h / 2 - text_line_height(22) / 2.0f, 22, it->vwt ? it->vwt : 700, ACC3, 0, 0, ALIGN_RIGHT); right -= vw + 16; }
   if (it->tag[0]) { float tw = text_width(it->tag, 19, 700, 0.6f), pw = tw + 20, ph = 30, px = right - pw, py = y + h / 2 - ph / 2; /* the format's tag: a small outlined pill at the row's end */
     gfx_ring(px, py, pw, ph, ph / 2, 1.5f, on ? col_alpha(ACC2, 0.85f) : WHITE_A(95)); text_draw(it->tag, px + pw / 2, y + h / 2 - text_line_height(19) / 2.0f, 19, 700, on ? ACC2 : WHITE_A(200), 0.6f, 0, ALIGN_CENTER); right -= pw + 14; }
+  if (it->src[0]) { float tw = text_width(it->src, 19, 700, 0.6f), pw = tw + 20, ph = 30, px = right - pw, py = y + h / 2 - ph / 2; /* where it comes from (Embedded, OpenSubtitles, an addon): the same pill */ gfx_ring(px, py, pw, ph, ph / 2, 1.5f, WHITE_A(70)); text_draw(it->src, px + pw / 2, y + h / 2 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(170), 0.6f, 0, ALIGN_CENTER); right -= pw + 14; }
   if (it->sw) { gfx_circle(right - 11, y + h / 2, 11, it->sw); gfx_ring(right - 22, y + h / 2 - 11, 22, 22, 11, 2, BLACK_A(77)); right -= 22 + 14; }
   float L1 = text_line_height(27), L2 = text_line_height(23);
   if (it->sub[0]) { float ty = y + (h - L1 - 2 - L2) / 2; text_draw(it->lb, tx, ty, 27, 700, WHITE_A(255), 0, right - tx - 4, ALIGN_LEFT); text_draw(it->sub, tx, ty + L1 + 2, 23, 600, WHITE_A(173), 0, right - tx - 4, ALIGN_LEFT); }
@@ -3798,7 +3818,7 @@ static void draw_tray(void) {
   float xs[MAXROW], ws[MAXROW], hs[MAXROW], rowH = 0, rowW = 0;
   if (ak != 4 && ak != 2 && ak != 5) for (int i = 0; i < P.tray.n; i++) { ws[i] = item_w(&P.tray.row[i], ak); hs[i] = item_h(&P.tray.row[i]); xs[i] = rowW; rowW += ws[i] + (P.tray.row[i].k == 0 ? 0 : 18); /* notes have no margin */ if (hs[i] > rowH) rowH = hs[i]; }
   int srcs = ak == 2 || ak == 5;
-  if (ak == 4) { CP = P.tray.ncols && P.tray.ncols <= 2 ? 340 : 282; if (P.tray.ncols == 1 && P.tray.ntabs) CP = fmaxf(CP, tabsW - TAB_GAP + 16); CPW = CP - 50; } /* (one column under tabs: as wide as the tray the tabs make, its words never cut) */
+  if (ak == 4) { CP = P.tray.ncols && P.tray.ncols <= 2 ? 340 : 282; if (P.tray.ncols == 2 && P.tray.tab == 0 && !P.isTrailer) CP = 460; /* (the one subtitle list: room for each name and its source badge) */ if (P.tray.ncols == 1 && P.tray.ntabs) CP = fmaxf(CP, tabsW - TAB_GAP + 16); CPW = CP - 50; } /* (one column under tabs: as wide as the tray the tabs make, its words never cut) */
   /* the subtitles' columns as tall as the tallest one's entries, COL_LH at most (more: that column scrolls) */
   float colLH = COL_LH; if (ak == 4) { float mx = 0; for (int c = 0; c < P.tray.ncols && c < 4; c++) { const TCol *cl = &P.tray.cols[c]; float h = 0; int n = cl->n < 300 ? cl->n : 300; for (int i = 0; i < n; i++) h += col_item_h(&cl->items[i]) + (cl->items[i].k == 0 ? 0 : 10); if (n && cl->items[n - 1].k != 0) h -= 10; if (c == 0 && studio_tab_on()) h += 14 + PV_H(CPW) + 52; /* (the picture and its key under it) */ if (h > mx) mx = h; } colLH = fminf(COL_LH, fmaxf(mx + 6, 72)); }
   float colH = 6 + (6 + L18 + 14) + colLH + 4, listH = ak == 4 ? colH : srcs ? SRC_VH : rowH;
@@ -3875,6 +3895,7 @@ static void draw_tray(void) {
           right -= vw + 10; }
         if (it->tag[0]) { float tw = text_width(it->tag, 19, 700, 0.6f), pw = tw + 20, ph = 30, px = right - pw, py = yy + h / 2 - ph / 2; int lit = item_on(it); /* the format's tag: a small outlined pill at the row's end */
           gfx_ring(px, py, pw, ph, ph / 2, 1.5f, lit ? col_alpha(ACC2, 0.9f) : WHITE_A(95)); text_draw(it->tag, px + pw / 2, yy + h / 2 - text_line_height(19) / 2.0f, 19, 700, lit ? ACC2 : WHITE_A(200), 0.6f, 0, ALIGN_CENTER); right -= pw + 10; }
+        if (it->src[0]) { float tw = text_width(it->src, 19, 700, 0.6f), pw = tw + 20, ph = 30, px = right - pw, py = yy + h / 2 - ph / 2; /* where it comes from (Embedded, OpenSubtitles, an addon): the same pill */ gfx_ring(px, py, pw, ph, ph / 2, 1.5f, WHITE_A(70)); text_draw(it->src, px + pw / 2, yy + h / 2 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(170), 0.6f, 0, ALIGN_CENTER); right -= pw + 10; }
         if (it->sw) { gfx_circle(right - 9, yy + h / 2, 9, it->sw); gfx_ring(right - 18, yy + h / 2 - 9, 18, 18, 9, 2, BLACK_A(77)); right -= 18 + 10; }
         int px = it->tool ? 23 : 24;
         if (it->sub[0] && it->tool) { float ly = yy + 12; text_draw(it->lb, tx, ly, px, 700, WHITE_A(255), 0, right - tx - 4, ALIGN_LEFT); text_draw_wrapped(it->sub, tx, ly + px * 1.25f + 2, 6 + CPW - 18 - tx, 3, 21, 600, WHITE_A(184), 0, ALIGN_LEFT, 26); } /* Auto-sync: what it did, on up to two lines */
@@ -3936,7 +3957,7 @@ void player_studio_leave(int quiet) { /* the player as it was: the subtitle tray
   if (!P.open || P.mode != 7) return; P.mode = 0;
   if (quiet || P.closing) { DM.wasPlaying = 0; return; }
   if (strcmp(DM.aspWas, store_get("aspectMode", "fit"))) { aspect_load(); apply_aspect(); } /* (the default picture size changed: this film follows it unless it has its own) */
-  subTab = ((P.nSubAddons > 0 || P.nAdx > 0) ? 2 : 1) + STUDIO_TAB; show_osd(1); open_tray(4); P.tray.zone = STUDIO_TAB ? 1 : 2; P.tray.c = 0; { TCol *c = &P.tray.cols[0]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, "studio")) P.tray.r[0] = i; } /* (a TV: on its tab again; a phone: on its Customise row) */ /* (back on the studio's own tab, its Customise row) */
+  subTab = (1) + STUDIO_TAB; show_osd(1); open_tray(4); P.tray.zone = STUDIO_TAB ? 1 : 2; P.tray.c = 0; { TCol *c = &P.tray.cols[0]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, "studio")) P.tray.r[0] = i; } /* (a TV: on its tab again; a phone: on its Customise row) */ /* (back on the studio's own tab, its Customise row) */
   if (DM.wasPlaying) play_on(); DM.wasPlaying = 0; }
 void player_studio_prompt_place(float *right, float *bottom) { float pb = 104, rm = 72 + 40 * fminf(1, fmaxf(0, (440 - pb) / 336)); *right = SB_W - rm; *bottom = SB_H - pb; } /* (the prompts alone, no controls: draw_osd's own numbers) */
 float player_studio_fill(double t) { return fill_ease(t); }
@@ -4238,6 +4259,7 @@ void player_sub_delay_add(double d) { if (d == 0) { P.subDelay = 0; sync_undo();
 int  player_tray_item(int c, int i, const char **lb, const char **sub, const char **vl, const char **thumb, int *on, int *spin, int *tool) {
   TItem *t = tray_at(c, i); if (!t) return -1; *lb = t->lb; *sub = t->sub; *vl = t->vl; *thumb = t->th; *on = t->on || t->d >= 1; *spin = t->spin; *tool = t->tool; return t->k; }
 const char *player_tray_item_tag(int c, int i) { TItem *t = tray_at(c, i); return t ? t->tag : ""; } /* a row's format tag (a phone draws its own rows) */
+const char *player_tray_item_src(int c, int i) { TItem *t = tray_at(c, i); return t ? t->src : ""; } /* where a subtitle comes from (Embedded, OpenSubtitles, an addon): its badge */
 void player_tray_pick(int c, int i) { TItem *t = tray_at(c, i); if (t && t->k >= 2) choose(t); }
 /* sources (the list of kind 2, or an episode's of kind 5): headers and streams */
 int  player_src_count(void) { return SR.n; }

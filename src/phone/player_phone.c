@@ -189,11 +189,12 @@ static void a_epback(int a, int b) { (void)a; (void)b; player_tray_back(); panV.
 
 /* ---- the panel: a column of glass on the right ---- */
 static int rowShown = -1; /* a language row looked at (lit, no tick): set for one call */
+static const char *rowSrc; /* the next row's source badge (a subtitle's: Embedded, OpenSubtitles, an addon), then none again */
 static const char *rowTag; /* the next row's format tag ("PGS", "ASS", "VobSub", "DVB"), as the TV's rows show it, then none again */
 static int rowVwt; /* the next row's value weight (a font row's: its value in that font), then the usual again */
 static float row_item(float x, float y, float w, const char *lb, const char *sub, const char *vl, int on, int spin, PFn fn, int a, int b) {
-  int shown = rowShown; rowShown = -1; int vwt = rowVwt ? rowVwt : 700; rowVwt = 0; int lit = shown >= 0 ? shown : on; const char *tag = rowTag && *rowTag ? rowTag : NULL; rowTag = NULL;
-  int nl = sub && *sub ? text_wrap_count(sub, w - 130, 2, 26, 500, 0) : 0; float h = 92 + nl * 32; if (y + h < 0 || y > SB_H) return h + 10;
+  int shown = rowShown; rowShown = -1; int vwt = rowVwt ? rowVwt : 700; rowVwt = 0; int lit = shown >= 0 ? shown : on; const char *tag = rowTag && *rowTag ? rowTag : NULL; rowTag = NULL; const char *src = rowSrc && *rowSrc ? rowSrc : NULL; rowSrc = NULL;
+  int nl = sub && *sub ? text_wrap_count(sub, w - 130, 2, 26, 500, 0) : 0; float h = 92 + nl * 32 + (src ? 42 : 0); if (y + h < 0 || y > SB_H) return h + 10;
   float pk = ppress(x, y, w, h); gfx_rrect(x, y, w, h, 18, lit ? col_alpha(ACC, 0.26f) : WHITE_A(pk > 0 ? (int)(14 + 20 * pk) : 8));
   float vw = vl && *vl ? text_width(vl, 28, vwt, 0) : 0, room = 150 + vw + (on && vw > 0 ? 56 : 0);
   if (vw > 0) { float lbw = text_width(lb, 34, lit ? 800 : 600, 0); /* (a narrow tray: the name whole, the value shortened, never the name gone to "..."; room kept for a tick or a spinner beside the value) */
@@ -203,6 +204,8 @@ static float row_item(float x, float y, float w, const char *lb, const char *sub
   if (tag) { float lw = fminf(text_width(lb, 34, lit ? 800 : 600, 0), w - room - tgw - 12), tx = x + 30 + lw + 12, th = 32, ty = y + 24 + text_line_height(34) / 2.0f - th / 2;
     gfx_rrect(tx, ty, tgw, th, 9, WHITE_A(lit ? 34 : 20)); gfx_ring(tx, ty, tgw, th, 9, 1, WHITE_A(lit ? 70 : 44)); text_draw(tag, tx + tgw / 2, ty + th / 2 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(lit ? 250 : 200), 0.4f, 0, ALIGN_CENTER); }
   if (nl) text_draw_wrapped(sub, x + 30, y + 70, w - 130, 2, 26, 500, WHITE_A(150), 0, ALIGN_START, 32);
+  if (src) { float sw2 = fminf(text_width(src, 20, 800, 0.4f) + 22, w - 130), sy2 = y + 74 + nl * 32; /* the source: the same pill, on its own line under the name */
+    gfx_ring(x + 30, sy2, sw2, 32, 9, 1, WHITE_A(lit ? 70 : 44)); text_draw(src, x + 30 + sw2 / 2, sy2 + 16 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(lit ? 235 : 175), 0.4f, sw2 - 16, ALIGN_CENTER); }
   if (vl && *vl) text_draw(vl, x + w - 30, y + h / 2 - text_line_height(28) / 2.0f, 28, vwt, ACC2, 0, vw + 1, ALIGN_END);
   if (spin) spinner(x + w - 52 - (vw > 0 ? vw + 20 : 0), y + h / 2, 16); else if (on) icon_draw("ph_check", x + w - 70 - (vw > 0 ? vw + 16 : 0), y + h / 2 - 24, 48, ACC2); /* (beside its count, never on it) */
   if (fn) phit(x, y, w, h, fn, a, b); return h + 10;
@@ -344,7 +347,7 @@ static float col_draw(int c, float x, float y, float w, float lt) {
           else if (ds >= 0) { float cx2 = x + 35, cy2 = y + 35; gfx_circle(cx2, cy2, 19, BLACK_A(140)); gfx_ring(cx2 - 15, cy2 - 15, 30, 30, 15, 3, WHITE_A(50)); for (int q = 0; q <= 30; q++) { if (q > 30 * pr) break; float an = q * 12 * (float)M_PI / 180; gfx_circle(cx2 + 13.5f * sinf(an), cy2 - 13.5f * cosf(an), 1.6f, ACC2 | 0xff000000u); } } }
         int nl = text_draw_wrapped(lb, x + tw + 30, y + 16, w - tw - 48, 2, 32, 700, WHITE_A(240), 0, ALIGN_START, 38); if (sub && *sub) text_draw(sub, x + tw + 30, y + 24 + nl * 38, 26, 500, WHITE_A(140), 0, w - tw - 48, ALIGN_START);
         phit(x, y, w, h, a_item, c, i); } y += h + 8; continue; }
-    { extern const char *player_tray_item_tag(int c, int i); rowTag = player_tray_item_tag(c, i); }
+    { extern const char *player_tray_item_tag(int c, int i); extern const char *player_tray_item_src(int c, int i); rowTag = player_tray_item_tag(c, i); rowSrc = player_tray_item_src(c, i); }
     { extern int player_tray_item_lang(int c, int i, int *shown, int *ticked); int sh2, tk2; if (player_tray_item_lang(c, i, &sh2, &tk2)) { rowShown = sh2; on = tk2; } } /* a language: lit when looked at, ticked only when its subtitle is on */
     y += row_item(x, y, w, lb, sub, vl, on, spin, a_item, c, i); }
   return y;
