@@ -195,14 +195,14 @@ static int rowVwt; /* the next row's value weight (a font row's: its value in th
 static float row_item(float x, float y, float w, const char *lb, const char *sub, const char *vl, int on, int spin, PFn fn, int a, int b) {
   int shown = rowShown; rowShown = -1; int vwt = rowVwt ? rowVwt : 700; rowVwt = 0; int lit = shown >= 0 ? shown : on; const char *tag = rowTag && *rowTag ? rowTag : NULL; rowTag = NULL; const char *src = rowSrc && *rowSrc ? rowSrc : NULL; rowSrc = NULL;
   int nl = sub && *sub ? text_wrap_count(sub, w - 130, 2, 26, 500, 0) : 0;
-  float tgw0 = tag ? text_width(tag, 20, 800, 0.4f) + 22 + 12 : 0; float lbAv = w - 30 - (on || spin ? 96 : 30) - tgw0; int ln = vl && *vl ? 1 : text_wrap_count(lb, lbAv, 3, 34, lit ? 800 : 600, 0); float ex = (ln - 1) * 40; /* (a long name, a subtitle's file name: up to three lines, then "..."; a word longer than the line is cut across them) */
+  float tgw0 = tag ? text_width(tag, 20, 800, 0.4f) + 22 + 12 : 0; float lbAv = w - 30 - (on || spin ? 96 : 30) - tgw0; int ln = vl && *vl ? 1 : text_wrap_count(lb, lbAv, 3, 34, lit ? 800 : 600, 0); if (ln < 1) ln = 1; float ex = (ln - 1) * 40; /* (a long name, a subtitle's file name: up to three lines, then "..."; a word longer than the line is cut across them) */
   float h = 92 + ex + nl * 32 + (src ? 42 : 0); if (y + h < 0 || y > SB_H) return h + 10;
   float pk = ppress(x, y, w, h); gfx_rrect(x, y, w, h, 18, lit ? col_alpha(ACC, 0.26f) : WHITE_A(pk > 0 ? (int)(14 + 20 * pk) : 8));
   float vw = vl && *vl ? text_width(vl, 28, vwt, 0) : 0, room = 150 + vw + (on && vw > 0 ? 56 : 0);
   if (vw > 0) { float lbw = text_width(lb, 34, lit ? 800 : 600, 0); /* (a narrow tray: the name whole, the value shortened, never the name gone to "..."; room kept for a tick or a spinner beside the value) */
     if (lbw > w - room) { float ex = spin ? 56 : on ? 80 : 0, avail = w - 84 - ex; if (lbw + vw > avail) { float vmax = fmaxf(avail - lbw, avail * 0.4f); if (vmax < vw) vw = vmax; } room = 84 + vw + ex; } }
   float tgw = tag ? text_width(tag, 20, 800, 0.4f) + 22 : 0; /* (the format's pill after the name, the name shortened for it, never the pill) */
-  if (ln > 1) { room = w - lbAv - (tag ? tgw + 12 : 0); text_draw_wrapped(lb, x + 30, y + 24, lbAv, 3, 34, lit ? 800 : 600, WHITE_A(lit ? 255 : 230), 0, ALIGN_START, 40); }
+  if (ln > 1 || !(vl && *vl)) { room = w - lbAv - (tag ? tgw + 12 : 0); text_draw_wrapped(lb, x + 30, y + 24, lbAv, 3, 34, lit ? 800 : 600, WHITE_A(lit ? 255 : 230), 0, ALIGN_START, 40); }
   else text_draw(lb, x + 30, y + 24, 34, lit ? 800 : 600, WHITE_A(lit ? 255 : 230), 0, w - room - (tag ? tgw + 12 : 0), ALIGN_START);
   if (tag) { float lw = fminf(text_width(lb, 34, lit ? 800 : 600, 0), w - room - tgw - 12), tx = x + 30 + lw + 12, th = 32, ty = y + 24 + text_line_height(34) / 2.0f - th / 2;
     gfx_rrect(tx, ty, tgw, th, 9, WHITE_A(lit ? 34 : 20)); gfx_ring(tx, ty, tgw, th, 9, 1, WHITE_A(lit ? 70 : 44)); text_draw(tag, tx + tgw / 2, ty + th / 2 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(lit ? 250 : 200), 0.4f, 0, ALIGN_CENTER); }
@@ -376,8 +376,12 @@ static float src_chips(float px, float top, float pw) { /* a tab per addon (the 
 static int lines_of(const char *t, const char **st, int *len, int max) { int n = 0; while (t && *t && n < max) { const char *e = strchr(t, '\n'); int l = e ? (int)(e - t) : (int)strlen(t); while (l && (t[l - 1] == ' ' || t[l - 1] == '\r')) l--; st[n] = t; len[n++] = l; if (!e) break; t = e + 1; } while (n && !len[n - 1]) n--; return n; }
 static float src_card(float x, float y, float w, int i, const char *nm, const char *tt, int on, float lt) {
   const char *ns[6], *ds[14]; int nl[6], dl[14], nn = lines_of(nm, ns, nl, 6), nd = lines_of(tt, ds, dl, 14);
-  char b[400]; float lw = 230; for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); lw = fmaxf(lw, text_width(b, 25, 800, 0) + 52); } lw = fminf(lw, w * 0.42f); /* the name column: as wide as the name needs, up to 42 % (a formatter's long name, its size kept) */
-  int nw = 0; for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); nw += text_wrap_count(b, lw - 30, 3, 25, 800, 0); } /* (each line wrapped to three, "..." only past that) */
+  char b[400]; static struct { char nm[200]; float w, lw; int nw; } mc[128]; /* (measured once per stream, not every frame) */
+  float lw = 230; int nw = 0, ci = i >= 0 && i < 128 ? i : -1;
+  if (ci >= 0 && mc[ci].w == w && !strncmp(mc[ci].nm, nm, sizeof mc[ci].nm - 1)) { lw = mc[ci].lw; nw = mc[ci].nw; }
+  else { for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); lw = fmaxf(lw, text_width(b, 25, 800, 0) + 52); } lw = fminf(lw, fmaxf(230, w * 0.42f)); /* the name column: as wide as the name needs, up to 42 % (a formatter's long name, its size kept) */
+    for (int q = 0; q < nn; q++) { snprintf(b, sizeof b, "%.*s", nl[q], ns[q]); nw += text_wrap_count(b, lw - 30, 3, 25, 800, 0); } /* (each line wrapped to three, "..." only past that) */
+    if (ci >= 0) { snprintf(mc[ci].nm, sizeof mc[ci].nm, "%s", nm); mc[ci].w = w; mc[ci].lw = lw; mc[ci].nw = nw; } }
   float lh = 30, h = (nd > nw ? nd : nw) * lh + 32; if (h < 104) h = 104; if (y + h < lt - 20 || y > SB_H) return h + 10;
   float pk = ppress(x, y, w, h), k = 1 - 0.015f * pk; gfx_scale_push(k, k, x + w / 2, y + h / 2);
   gfx_rrect(x, y, w, h, 22, on ? col_alpha(ACC, 0.24f) : WHITE_A(pk > 0 ? (int)(12 + 22 * pk) : 9)); if (on) gfx_ring(x, y, w, h, 22, 2, col_alpha(ACC, 0.9f));

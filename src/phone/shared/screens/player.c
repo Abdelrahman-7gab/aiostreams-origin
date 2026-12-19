@@ -110,7 +110,7 @@ static float kf(double at, float dur, const float *c, float delay) { if (!at) re
 /* ---- state ---- */
 #define MAXBTN 12 /* (an episode has 9: play, next, beginning, episodes, sources, subtitles, audio, speed, size; at 8 the ninth wrote over the motions after the row: a crash, 2026-11-20) */
 #define MAXROW 64
-typedef struct { int k; /* 0 note 1 skel 2 ep 3 src 4 chip; ls: a subtitle row's list, 1 OpenSubtitles 2 the addons' */ char lb[200], sub[120], ov[300], th[512], vl[48], tag[12], src[32]; int on, spin, tool, hid, grey; int i, ls; const cJSON *v; Stream *st; char u[1024]; float d, hh, ww, vw; uint32_t sw; int vwt; } TItem; /* vwt: the value's weight (0: 700), a font row's in its own font */ /* hh, ww, vw: measured on first draw (items are made fresh, zeroed) */
+typedef struct { int k; /* 0 note 1 skel 2 ep 3 src 4 chip; ls: a subtitle row's list, 1 OpenSubtitles 2 the addons' */ char lb[200], sub[120], ov[300], th[512], vl[48], tag[12], src[64]; int on, spin, tool, hid, grey; int i, ls; const cJSON *v; Stream *st; char u[1024]; float d, hh, ww, vw; uint32_t sw; int vwt; } TItem; /* vwt: the value's weight (0: 700), a font row's in its own font */ /* hh, ww, vw: measured on first draw (items are made fresh, zeroed) */
 typedef struct { char title[64], vl[32]; TItem *items; int n; } TCol;
 #define SRC_G 32 /* addons the sources tray lists (each its tab; it was 16, more were left out) */
 typedef struct { double s; char nm[96]; } PChap; /* a chapter: where it starts, its name ("" when only numbered) */
@@ -1854,6 +1854,8 @@ static int ep_unaired(const cJSON *e) { const char *rel = js_str(e, "released", 
 #define STUDIO_TAB 1 /* a TV (and a computer): Player Studio its own tab, last */
 #endif
 static int studio_tab_on(void) { int k = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; return STUDIO_TAB && k == 4 && !P.isTrailer && P.tray.ntabs > 1 && P.tray.tab == P.tray.ntabs - 1; } /* (the subtitles tray on its Player Studio tab) */
+/* a subtitle's language group: no tag, "und", "mul" and the like (no name we know) are one "Other" group */
+static const char *sub_key(const char *lang, char *o, size_t n) { subs_lang_canon(lang, o, n); if (!*o || !*lang_name(o)) snprintf(o, n, "und"); return o; }
 static void tray_data(void) {
   struct { int kind; } t = { P.tray.kind }; P.tray.ntabs = 0; P.tray.n = 0; cols_clear(); P.tray.title[0] = 0;
   if (t.kind == 4) { /* subtitles: four columns; with subtitles addons installed (or subtitles the stream carried), a second tab lists theirs by language */
@@ -1881,12 +1883,12 @@ static void tray_data(void) {
       /* one list: the languages beside (Off first, then the one you read, then by name); under the chosen language the
          file's own tracks first, then OpenSubtitles, then the addons', each with a badge saying where it comes from */
       const char *w = want_sub(); char keys[64][24], names[64][64], onKey[24] = ""; int cnt[64], nk = 0, onExt = sub_row(1, P.ext, P.nExt), onAdx = sub_row(2, P.adx, P.nAdx);
-      if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb; i++) if (P.emb[i].idx == en) subs_lang_canon(P.emb[i].lang, onKey, sizeof onKey); }
-      else if (onExt >= 0) subs_lang_canon(P.ext[onExt].lang, onKey, sizeof onKey); else if (onAdx >= 0) subs_lang_canon(P.adx[onAdx].lang, onKey, sizeof onKey);
+      if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb; i++) if (P.emb[i].idx == en) sub_key(P.emb[i].lang, onKey, sizeof onKey); }
+      else if (onExt >= 0) sub_key(P.ext[onExt].lang, onKey, sizeof onKey); else if (onAdx >= 0) sub_key(P.adx[onAdx].lang, onKey, sizeof onKey);
       for (int s = 0; s < 3; s++) { int n = s == 0 ? P.nAdx : s == 1 ? P.nExt : P.nEmb; /* (the lists' own language names first; the file's tracks' names last) */
         for (int i = 0; i < n; i++) { char k[24]; const char *nm;
-          if (s < 2) { const SubEntry *se = s == 0 ? &P.adx[i] : &P.ext[i]; subs_lang_canon(se->lang, k, sizeof k); nm = T(se->name); }
-          else { subs_lang_canon(P.emb[i].lang, k, sizeof k); nm = *lang_name(P.emb[i].lang) ? lang_name(P.emb[i].lang) : T("Other"); }
+          if (s < 2) { const SubEntry *se = s == 0 ? &P.adx[i] : &P.ext[i]; sub_key(se->lang, k, sizeof k); nm = T(se->name); }
+          else { sub_key(P.emb[i].lang, k, sizeof k); nm = *lang_name(P.emb[i].lang) ? lang_name(P.emb[i].lang) : T("Other"); }
           int f = -1; for (int q = 0; q < nk; q++) if (!strcmp(keys[q], k)) f = q;
           if (f < 0 && nk < 64) { f = nk++; snprintf(keys[f], 24, "%s", k); snprintf(names[f], 64, "%s", nm); cnt[f] = 0; } if (f >= 0) cnt[f]++; } }
       for (int a = 1; a < nk; a++) for (int b = a; b > 0; b--) { int pa = lang_match(keys[b - 1], w), pb = lang_match(keys[b], w); if (pb > pa || (pb == pa && strcasecmp(names[b - 1], names[b]) > 0)) { char t1[24], t2[64]; int tc = cnt[b]; snprintf(t1, 24, "%s", keys[b]); snprintf(t2, 64, "%s", names[b]); snprintf(keys[b], 24, "%s", keys[b - 1]); snprintf(names[b], 64, "%s", names[b - 1]); cnt[b] = cnt[b - 1]; snprintf(keys[b - 1], 24, "%s", t1); snprintf(names[b - 1], 64, "%s", t2); cnt[b - 1] = tc; } else break; }
@@ -1900,13 +1902,13 @@ static void tray_data(void) {
         if (onKey[0] && !strcmp(onKey, keys[q])) x->d = 1; } /* d: the tick (a subtitle of this language is on); on: the language shown beside */
       if (!nk) { if (!P.embKnown || P.extLoading || P.adxLoading) { col_add(c1, 1); col_add(c1, 1); } else { x = col_add(c1, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
       if (!c2->title[0]) snprintf(c2->title, 64, "%s", T("Subtitles"));
-      for (int i = 0; i < P.nEmb; i++) { char kk[24]; if (strcmp(subs_lang_canon(P.emb[i].lang, kk, sizeof kk), P.subLang)) continue; x = col_add(c2, 4); emb_label(i, x->lb, 200); sub_tag_emb(i, x->tag, sizeof x->tag); x->i = P.emb[i].idx; if (i < 16 && embKind[i] == 3 && P.dts.conv && !pics_ours(i)) x->grey = 1; /* (converted here: that stream carries no subtitle track for the TV to draw) */ char k[16]; snprintf(k, sizeof k, "emb:%d", P.emb[i].idx); x->on = !strcmp(P.curSub, k); x->spin = x->on && SL.wait; snprintf(x->u, 1024, "%s", k); snprintf(x->src, sizeof x->src, "%s", T("Embedded")); }
-      for (int i = 0; i < P.nExt; i++) { char k[24]; if (strcmp(subs_lang_canon(P.ext[i].lang, k, sizeof k), P.subLang)) continue;
+      for (int i = 0; i < P.nEmb; i++) { char kk[24]; if (strcmp(sub_key(P.emb[i].lang, kk, sizeof kk), P.subLang)) continue; x = col_add(c2, 4); emb_label(i, x->lb, 200); sub_tag_emb(i, x->tag, sizeof x->tag); x->i = P.emb[i].idx; if (i < 16 && embKind[i] == 3 && P.dts.conv && !pics_ours(i)) x->grey = 1; /* (converted here: that stream carries no subtitle track for the TV to draw) */ char k[16]; snprintf(k, sizeof k, "emb:%d", P.emb[i].idx); x->on = !strcmp(P.curSub, k); x->spin = x->on && SL.wait; snprintf(x->u, 1024, "%s", k); snprintf(x->src, sizeof x->src, "%s", T("Embedded")); }
+      for (int i = 0; i < P.nExt; i++) { char k[24]; if (strcmp(sub_key(P.ext[i].lang, k, sizeof k), P.subLang)) continue;
         int same = 0; for (int j = 0; j < P.nExt; j++) if (!strcmp(P.ext[j].lang, P.ext[i].lang)) same++;
         x = col_add(c2, 4); sub_tag_url(P.ext[i].url, x->tag, sizeof x->tag); if (same > 1) snprintf(x->lb, 200, "%s %d", T(P.ext[i].name), P.ext[i].n); else snprintf(x->lb, 200, "%s", T(P.ext[i].name));
         tag_forced(x->lb, 200, P.ext[i].forced); snprintf(x->src, sizeof x->src, "OpenSubtitles"); x->on = i == onExt; x->spin = x->on && SL.wait; x->ls = 1; x->i = i; snprintf(x->u, 1024, "%s", P.ext[i].url); }
-      for (int i = 0; i < P.nAdx; i++) { const SubEntry *e = &P.adx[i]; char k[24]; if (strcmp(subs_lang_canon(e->lang, k, sizeof k), P.subLang)) continue;
-        int same = 0; for (int j = 0; j < P.nAdx; j++) { char k2[24]; if (P.adx[j].order == e->order && !strcmp(subs_lang_canon(P.adx[j].lang, k2, sizeof k2), k)) same++; }
+      for (int i = 0; i < P.nAdx; i++) { const SubEntry *e = &P.adx[i]; char k[24]; if (strcmp(sub_key(e->lang, k, sizeof k), P.subLang)) continue;
+        int same = 0; for (int j = 0; j < P.nAdx; j++) { char k2[24]; if (P.adx[j].order == e->order && !strcmp(sub_key(P.adx[j].lang, k2, sizeof k2), k)) same++; }
         x = col_add(c2, 4); sub_tag_url(e->url, x->tag, sizeof x->tag); if (e->label[0]) snprintf(x->lb, 200, "%s", e->label); else if (same > 1) snprintf(x->lb, 200, "%s %d", T(e->name), e->n); else snprintf(x->lb, 200, "%s", T(e->name));
         tag_forced(x->lb, 200, e->forced); snprintf(x->src, sizeof x->src, "%s", e->addon); x->on = i == onAdx; x->spin = x->on && SL.wait; x->ls = 2; x->i = i; snprintf(x->u, 1024, "%s", e->url); }
       if (!c2->n) { if (!P.embKnown || P.extLoading || P.adxLoading) { col_add(c2, 1); col_add(c2, 1); } else if (nk) { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
@@ -1998,10 +2000,10 @@ static void render_tray(int fresh) {
   tm_after();
 }
 static void subs_demo(void) { /* development (SB_SUBS_DEMO=1): addon and OpenSubtitles entries, to see the list with no server */
-  if (P.nAdx) return;
+  if (P.nAdx || P.nExt) return; /* (a list already here stays) */
   static const char *D[][4] = { { "ara", "Arabic", "SubSource", "Frozen.2013.1080p.BluRay" }, { "ara", "Arabic", "SubDL", "" }, { "eng", "English", "SubSource", "English - Modern.Family.S05E17.1080p.WEB-DL.srt" }, { "fre", "French", "SubDL", "" }, { "spa", "Spanish", "SubSource", "" } };
-  int n = 5; P.adx = calloc(n, sizeof *P.adx); for (int i = 0; i < n; i++) { SubEntry *e = &P.adx[i]; snprintf(e->lang, sizeof e->lang, "%s", D[i][0]); snprintf(e->name, sizeof e->name, "%s", D[i][1]); snprintf(e->addon, sizeof e->addon, "%s", D[i][2]); snprintf(e->label, sizeof e->label, "%s", D[i][3]); snprintf(e->url, sizeof e->url, "https://demo.invalid/a%d.srt", i); e->n = 1; e->order = i; } P.nAdx = n;
-  P.ext = calloc(2, sizeof *P.ext); snprintf(P.ext[0].lang, 24, "ara"); snprintf(P.ext[0].name, 64, "Arabic"); snprintf(P.ext[0].url, sizeof P.ext[0].url, "https://demo.invalid/o0.srt");
+  int n = 5; free(P.adx); P.adx = calloc(n, sizeof *P.adx); if (!P.adx) return; for (int i = 0; i < n; i++) { SubEntry *e = &P.adx[i]; snprintf(e->lang, sizeof e->lang, "%s", D[i][0]); snprintf(e->name, sizeof e->name, "%s", D[i][1]); snprintf(e->addon, sizeof e->addon, "%s", D[i][2]); snprintf(e->label, sizeof e->label, "%s", D[i][3]); snprintf(e->url, sizeof e->url, "https://demo.invalid/a%d.srt", i); e->n = 1; e->order = i; } P.nAdx = n;
+  free(P.ext); P.ext = calloc(2, sizeof *P.ext); if (!P.ext) return; snprintf(P.ext[0].lang, 24, "ara"); snprintf(P.ext[0].name, 64, "Arabic"); snprintf(P.ext[0].url, sizeof P.ext[0].url, "https://demo.invalid/o0.srt");
   snprintf(P.ext[1].lang, 24, "eng"); snprintf(P.ext[1].name, 64, "English"); snprintf(P.ext[1].url, sizeof P.ext[1].url, "https://demo.invalid/o1.srt"); P.nExt = 2; P.extLoading = P.adxLoading = 0; }
 static int subTab; /* the subtitle tab last used (kept while the app runs) */
 static void open_tray(int kind) {
@@ -3801,7 +3803,7 @@ static void studio_tab_prev(float x, float y, float w) {
     gfx_rrect(rx, y + 10, railW, h - 20, railW / 2, WHITE_A(12));
     for (int i = 0; i < 5; i++) { float iy = y + 10 + i * rh2 + rh2 / 2; if (i == 0) gfx_circle(rx + railW / 2, iy, 9, col_alpha(ACC, 200)); icon_draw(IC[i], rx + railW / 2 - 6, iy - 6, 12, WHITE_A(i == 0 ? 255 : 150)); } }
   key_hint(rtl ? x : x + w, y + h + 12, K_OK, T("Open"), WHITE_A(200), !rtl); }
-static float col_item_h(TItem *it) { if (it->src[0] && !it->tool) { if (it->hh <= 0) it->hh = 20 + 30 * text_wrap_count(it->lb, CPW - 76 - (it->tag[0] ? text_width(it->tag, 19, 700, 0.6f) + 30 : 0), 3, 24, 700, 0) + 6 + 30 + 14; return it->hh; } /* a subtitle in the one list: its name on up to three lines, its source badge under it */
+static float col_item_h(TItem *it) { if (it->src[0] && !it->tool) { if (it->hh <= 0) it->hh = 20 + 30 * text_wrap_count(it->lb, CPW - 72 - (it->tag[0] ? text_width(it->tag, 19, 700, 0.6f) + 30 : 0), 3, 24, 700, 0) + 6 + 30 + 14; return it->hh; } /* a subtitle in the one list: its name on up to three lines, its source badge under it */
   if (it->tool && it->sub[0]) { if (it->hh <= 0) it->hh = 24 + 23 * 1.25f + 2 + 26 * text_wrap_count(it->sub, 6 + CPW - 18 - 24, 3, 21, 600, 0); return it->hh; }
   if (it->k == 0) { if (it->hh <= 0) it->hh = 24 + 28 * text_wrap_count(it->lb, CPW - 8, 4, 23, 400, 0); return it->hh; }
   return it->k == 1 ? 58 : it->tool ? 30 + 23 * 1.25f : it->sub[0] ? 24 + 24 * 1.25f + 2 + text_line_height(21) : 30 + 24 * 1.25f; }
