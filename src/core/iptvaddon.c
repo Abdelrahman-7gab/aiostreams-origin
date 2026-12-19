@@ -410,6 +410,13 @@ static void probe_work(void *ud) { (void)ud;
   fprintf(stderr, "[probe] %d links to follow\n", n); for (int i = 0; i < n; i++) net_probe(tag[i], u[i]); fprintf(stderr, "[probe] done\n"); free(u); }
 static void probe_done(void *ud) { (void)ud; }
 void iptv_probe(void) { aio_bg(probe_work, probe_done, NULL); }
+int iptv_host(char *out, size_t cap) { /* for the screens: where the lists come from, never what signs in to it */
+  IptvConf c; int has = iptv_conf_get(&c), t = c.type; if (cap) out[0] = 0;
+  if (has && cap) { const char *u = t == IPTV_M3U ? c.url : c.server, *p = strstr(u, "://"); p = p ? p + 3 : u;
+    const char *e = p + strcspn(p, "/?#"), *at = memchr(p, '@', (size_t)(e - p)); if (at) p = at + 1; /* (user:pass@host) */
+    size_t n = strcspn(p, ":/?#"); if (n >= cap) n = cap - 1; memcpy(out, p, n); out[n] = 0; }
+  memset(&c, 0, sizeof c); return has ? t : -1; }
 #else
 typedef int iptv_compiled_out; /* (the plain build: no IPTV) */
+
 #endif

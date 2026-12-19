@@ -557,7 +557,11 @@ static float main_list(float y) {
       if (in) { y += head(y, "AIOStreams"); grp(y, 1 + (SB_IPTV + 0)); /* (who is watching, first: the server's profiles, as at sign-in) */
         act_row(y, "wn_people", TINT_PURPLE, T("Switch profile"), AIO.user_name, aio_act, 0); y += RH;
 #if SB_IPTV
-        { IptvConf c; int has = iptv_conf_get(&c); memset(&c, 0, sizeof c); act_row(y, "wn_live", TINT_TEAL, "IPTV", has ? T("Set up") : T("Not set up yet"), aio_act, 1); y += RH; }
+        { char host[160], ds[260]; int t = iptv_host(host, sizeof host), lv = 0, vod = 0, ser = 0; /* (the provider's kind and host, never its user, password or link; what is loaded) */
+          if (t < 0) snprintf(ds, sizeof ds, "%s", T("Not set up yet"));
+          else { int n = snprintf(ds, sizeof ds, "%s \xc2\xb7 %s", t == IPTV_M3U ? T("M3U playlist") : T("Xtream Codes"), host[0] ? host : "?");
+            if (iptv_counts(&lv, &vod, &ser) > 0 && n > 0 && (size_t)n < sizeof ds) snprintf(ds + n, sizeof ds - n, " \xc2\xb7 %d %s", lv, T("channels")); }
+          rowSubOk = 1; act_row(y, "wn_live", TINT_TEAL, "IPTV", ds, aio_act, 1); y += RH; }
 #endif
         y = grp_end(); }
       y += head(y, T("Watch")); grp(y, 2);

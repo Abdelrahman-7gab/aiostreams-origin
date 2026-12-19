@@ -18,6 +18,8 @@
 #include "ui/subfonts.h"
 #include "core/trakt.h"
 #include "core/keys.h"
+#include "core/iptvaddon.h"
+#include "core/app.h"
 #include "core/i18n.h"
 #include "core/store.h"
 #include "core/p2p.h"
@@ -55,6 +57,7 @@
 #define KEYS_H 446.0f
 #define ACCT_H 150.0f
 #define TRAKT_H 250.0f      /* not connected: what it brings and the way in */
+#define IPTV_H 236.0f       /* the IPTV tab: where the lists come from, what is loaded, the way to change it */
 #define TRAKT_HC 144.0f     /* connected: who, since when, what was watched (its switch and Disconnect are the rows under it) */
 static int wnBtn; /* About: What's new, beside the update pill, has the focus (Up from the first row) */
 static Tween supK; static int supWant; /* the support row: which code shows (0 the coffee, 1 GitHub); OK turns it over */
@@ -352,7 +355,7 @@ static void build(void) {
     { "Account and system", "Trakt", "set_trakt", "Track what you watch", "trakt", traktS, 1, 0 },
     { "Account and system", "Keys", "set_keys", "Titles in your language, ratings and reviews", "keys", keyS, nk, 0 },
 #if SB_IPTV
-    { "Account and system", "IPTV", "set_addon", "Channels, films and series from your IPTV provider", NULL, acctS, 0, 3 }, /* (the tab itself opens its page: screens/login.c) */
+    { "Account and system", "IPTV", "set_addon", "Channels, films and series from your IPTV provider", "iptv", acctS, 0, 3 }, /* (the tab itself opens its page: screens/login.c) */
 #endif
     { "Account and system", "About", "info", "Version, updates, logs and support", "about", supS, nab, 0 },
     { "", "Switch profile", "wn_people", "", "acct", acctS, 0, 2 }, /* AIOStreams: who's watching again (screens/login.c) */
@@ -506,7 +509,7 @@ static void layout(void) {
     S.catY[i] = y; S.catK[i] = k++; y += 64 + ROWGAP; }
   S.catsH = y - ROWGAP;
   /* the shown category's settings: the heading, a preview, then the rows (68 at least, 16 above and below the words) */
-  const Cat *c = &cats[S.shown]; S.prevH = !c->prev ? 0 : !strcmp(c->prev, "pdemo") || !strcmp(c->prev, "hdemo") ? CLW * 9 / 16 + 14 : !strcmp(c->prev, "about") ? about_h() + 14 : !strcmp(c->prev, "look") ? LOOK_H + 6 : !strcmp(c->prev, "keys") ? KEYS_H + 14 : !strcmp(c->prev, "acct") ? ACCT_H + 14 : !strcmp(c->prev, "trakt") ? (trakt_st() == TRAKT_LINKED ? TRAKT_HC : TRAKT_H) + 18 : 210 + 14; /* (the colour's picture sits right on its row) */
+  const Cat *c = &cats[S.shown]; S.prevH = !c->prev ? 0 : !strcmp(c->prev, "pdemo") || !strcmp(c->prev, "hdemo") ? CLW * 9 / 16 + 14 : !strcmp(c->prev, "about") ? about_h() + 14 : !strcmp(c->prev, "look") ? LOOK_H + 6 : !strcmp(c->prev, "keys") ? KEYS_H + 14 : !strcmp(c->prev, "acct") ? ACCT_H + 14 : !strcmp(c->prev, "trakt") ? (trakt_st() == TRAKT_LINKED ? TRAKT_HC : TRAKT_H) + 18 : !strcmp(c->prev, "iptv") ? IPTV_H + 18 : 210 + 14; /* (the colour's picture sits right on its row) */
   y = HEADH + 18 + S.prevH; S.optN = c->n < MAXROWS ? c->n : MAXROWS;
   int same = S.raShown == S.shown;
   static RowA old[MAXROWS]; static float oldY[MAXROWS]; int oldN = S.optN0; memcpy(old, S.ra, sizeof old); memcpy(oldY, S.optY, sizeof oldY);
@@ -852,6 +855,38 @@ static void preview_trakt(float x, float y, float w) {
     uint32_t cc = WHITE_A(240); float kx = rtl ? ccx + cw - 28 - 30 : ccx + 28; gfx_ring(kx, ccy + ch / 2 - 15, 30, 30, 15, 1.5f, col_alpha(cc, 0.8f)); icon_draw("k_ok", kx + 5, ccy + ch / 2 - 10, 20, cc);
     text_draw(cta, rtl ? kx - 12 : kx + 30 + 12, ccy + ch / 2 - text_line_height(23) / 2.0f, 23, 700, cc, 0, 0, al); }
 }
+/* the IPTV tab's card, shown while the tab is lit: the provider's kind and host (never its user, password or link), what is loaded, when, and OK's way to change it */
+#if SB_IPTV
+static void preview_iptv(float x, float y, float w) {
+  int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, ar = rtl ? ALIGN_LEFT : ALIGN_RIGHT; float kh = IPTV_H, kr = 22, L = 30, D = 64;
+  char host[200]; int t = iptv_host(host, sizeof host); long long at = 0; int st = iptv_bar_state(&at), lv = 0, vod = 0, ser = 0, ld = t >= 0 ? iptv_counts(&lv, &vod, &ser) : 0;
+  gfx_rrect(x, y, w, kh, kr, WHITE_A(10)); gfx_rrect_v(x, y, w, kh * 0.6f, kr, WHITE_A(12), WHITE_A(0)); gfx_ring(x, y, w, kh, kr, 1, WHITE_A(26)); /* (the page's own glass) */
+  float lx = rtl ? x + w - L - D : x + L, ly = y + 28; gfx_circle(lx + D / 2, ly + D / 2, D / 2, acc_a(0.85f)); icon_draw("set_addon", lx + D / 2 - 20, ly + D / 2 - 20, 40, WHITE_A(255));
+  float hx = rtl ? lx - 22 : lx + D + 22, hw = w - L * 2 - D - 22, t1 = ly + D / 2 - (text_line_height(30) + 4 + text_line_height(21)) / 2; char sub[260];
+  if (t < 0) snprintf(sub, sizeof sub, "%s", T("Not set up"));
+  else snprintf(sub, sizeof sub, "%s \xc2\xb7 %s", t == IPTV_M3U ? T("M3U playlist") : T("Xtream Codes"), host[0] ? host : "?");
+  text_draw("IPTV", hx, t1, 30, 800, WHITE_A(255), -0.5f, hw * 0.55f, al); text_draw(sub, hx, t1 + text_line_height(30) + 4, 21, 600, WHITE_A(160), 0, hw * 0.55f, al);
+  float by = ly + D + 26;
+  if (t < 0) { const char *bl[2] = { T("Live TV, films and series from your provider"), T("Fetched by this TV, from your home connection") };
+    for (int i = 0; i < 2; i++) { float bx = rtl ? x + w - L - 24 : x + L; icon_draw("check", bx, by + 3, 24, ACC3); text_draw(bl[i], rtl ? bx - 14 : bx + 24 + 14, by + 15 - text_line_height(23) / 2.0f, 23, 600, WHITE_A(220), 0, w - 2 * L - 340, al); by += 42; } }
+  else { char when[96] = "";
+    if (st == 1 || ld < 0) snprintf(when, sizeof when, "%s", T("Updating\xe2\x80\xa6"));
+    else if (at) { time_t a = (time_t)at, now = time(NULL); struct tm ta, tn; localtime_r(&a, &ta); localtime_r(&now, &tn); char hm[16];
+      if (ta.tm_year == tn.tm_year && ta.tm_yday == tn.tm_yday) app_fmt_hm(ta.tm_hour, ta.tm_min, hm, sizeof hm);
+      else { static const char *const M[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }; snprintf(hm, sizeof hm, "%d %s", ta.tm_mday, T(M[ta.tm_mon])); }
+      snprintf(when, sizeof when, "%s %s", T("Updated"), hm); }
+    if (when[0]) text_draw(when, rtl ? x + w - L : x + L, by + 8, 22, 600, WHITE_A(170), 0, w * 0.45f, al);
+    if (ld > 0) { char a[24], b[24], c2[24]; thousands(lv, a, sizeof a); thousands(vod, b, sizeof b); thousands(ser, c2, sizeof c2);
+      const char *v[3] = { a, b, c2 }, *cp[3] = { T("Channels"), T("Films"), T("Series") }; float fx = rtl ? x + L : x + w - L, fy = y + 30;
+      for (int i = 2; i >= 0; i--) { float fwd = fmaxf(text_width(v[i], 38, 800, -0.6f), text_width(cp[i], 18, 700, 1.2f) + 8); figure(v[i], cp[i], fx, fy, ar, 38); fx += rtl ? fwd + 34 : -(fwd + 34); } } }
+  /* the way in: a glass pill with OK's key (OK on the tab itself opens the IPTV page) */
+  const char *cta = t < 0 ? T("Set up IPTV") : T("Change or remove"); float cw = 28 + 30 + 12 + text_width(cta, 23, 700, 0) + 28, ch = 58, ccx = rtl ? x + L : x + w - L - cw, ccy = y + kh - 28 - ch;
+  gfx_rrect(ccx, ccy, cw, ch, ch / 2, WHITE_A(16)); gfx_ring(ccx, ccy, cw, ch, ch / 2, 1, WHITE_A(46));
+  uint32_t cc = WHITE_A(240); float kx = rtl ? ccx + cw - 28 - 30 : ccx + 28; gfx_ring(kx, ccy + ch / 2 - 15, 30, 30, 15, 1.5f, col_alpha(cc, 0.8f)); icon_draw("k_ok", kx + 5, ccy + ch / 2 - 10, 20, cc);
+  text_draw(cta, rtl ? kx - 12 : kx + 30 + 12, ccy + ch / 2 - text_line_height(23) / 2.0f, 23, 700, cc, 0, 0, al); }
+#else
+static void preview_iptv(float x, float y, float w) { (void)x; (void)y; (void)w; }
+#endif
 /* OK on Trakt's card (not connected): the code to connect; no client id: the card to add one */
 static void trakt_go(void) { if (trakt_st() == TRAKT_LINKED) return;
   if (!trakt_client_id()[0]) { qrcard_show_trakt(on_trakt_card, NULL); return; }
@@ -1166,7 +1201,7 @@ static void draw(void) {
     { line(T(c->lb), rtl ? clx + CLW - 24 : clx + 24, 0, HEADH, 38, 700, WHITE_A(255), -0.5f, CLW - 48, al);
       float y = HEADH + 18;
       if (c->prev && (!strcmp(c->prev, "pdemo") || !strcmp(c->prev, "hdemo"))) go_preview(c, clx, y, CLW, CLW * 9 / 16);
-      else if (c->prev) { if (!strcmp(c->prev, "about")) preview_about(clx, y, CLW); else if (!strcmp(c->prev, "acct")) preview_acct(clx, y, CLW); else if (!strcmp(c->prev, "trakt")) preview_trakt(clx, y, CLW); else if (!strcmp(c->prev, "keys")) preview_keys(clx, y, CLW, KEYS_H); else preview_look(clx, y, CLW, LOOK_H); } }
+      else if (c->prev) { if (!strcmp(c->prev, "about")) preview_about(clx, y, CLW); else if (!strcmp(c->prev, "acct")) preview_acct(clx, y, CLW); else if (!strcmp(c->prev, "trakt")) preview_trakt(clx, y, CLW); else if (!strcmp(c->prev, "iptv")) preview_iptv(clx, y, CLW); else if (!strcmp(c->prev, "keys")) preview_keys(clx, y, CLW, KEYS_H); else preview_look(clx, y, CLW, LOOK_H); } }
     float vis0 = -S.optsY.v - 120, vis1 = -S.optsY.v + CLH + 20;
     for (int i = 0; i < S.optN; i++) { if (S.optY[i] + S.optH[i] < vis0 || S.optY[i] > vis1) continue; /* only what can be seen */
       float ry = S.optY[i] + S.ra[i].dy.v; int f = inZ && i == S.idx && !wnBtn; /* (What's new holding the focus: no row drawn focused, its highlight hidden, so none drawn in its colours) */
