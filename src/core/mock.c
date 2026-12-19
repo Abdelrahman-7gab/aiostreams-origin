@@ -12,7 +12,7 @@
 #include <time.h>
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static cJSON *db; static int polls;
+static cJSON *db; static int polls, qcApproved; /* (qcApproved: Authorize was called with the code; AIO_MOCK_QC_FILE shares it between runs) */
 
 int mock_match(const char *url) {
   static int on = -1; if (on < 0) on = getenv("AIO_MOCK") && atoi(getenv("AIO_MOCK")) > 0;
@@ -156,8 +156,12 @@ NetResp mock_request(const char *method, const char *url, const char *body, size
   if (!strcmp(path, "/System/Info/Public")) r = json(cJSON_GetObjectItem(db, "info"), url);
   else if (!strcmp(path, "/Users/Public")) r = json(cJSON_GetObjectItem(db, "publicUsers"), url);
   else if (!strcmp(path, "/QuickConnect/Enabled")) r = answer(200, strdup("true"), url);
-  else if (!strcmp(path, "/QuickConnect/Initiate")) { polls = 0; r = answer(200, strdup("{\"Code\":\"482913\",\"Secret\":\"mock-secret\",\"Authenticated\":false}"), url); }
-  else if (!strcmp(path, "/QuickConnect/Connect")) { int ok = ++polls >= (getenv("AIO_MOCK_QC") ? atoi(getenv("AIO_MOCK_QC")) : 3);
+  else if (!strcmp(path, "/QuickConnect/Initiate")) { polls = 0; qcApproved = 0; r = answer(200, strdup("{\"Code\":\"482913\",\"Secret\":\"mock-secret\",\"Authenticated\":false}"), url); }
+  else if (!strcmp(path, "/QuickConnect/Authorize")) { const char *c = strstr(q, "code=") ? strstr(q, "code=") + 5 : ""; int ok = !strncmp(c, "482913", 6) && (!c[6] || c[6] == '&');
+    if (ok) { qcApproved = 1; const char *f = getenv("AIO_MOCK_QC_FILE"); FILE *o = f ? fopen(f, "w") : NULL; if (o) { fputs("approved", o); fclose(o); } }
+    fprintf(stderr, "[mock] Quick Connect approve: %s\n", ok ? "approved" : "unknown code"); r = answer(200, strdup(ok ? "true" : "false"), url); }
+  else if (!strcmp(path, "/QuickConnect/Connect")) { const char *f = getenv("AIO_MOCK_QC_FILE"); FILE *in2 = f ? fopen(f, "r") : NULL; if (in2) { qcApproved = 1; fclose(in2); }
+    int ok = qcApproved || ++polls >= (getenv("AIO_MOCK_QC") ? atoi(getenv("AIO_MOCK_QC")) : 3);
     char t[160]; snprintf(t, sizeof t, "{\"Code\":\"482913\",\"Secret\":\"mock-secret\",\"Authenticated\":%s}", ok ? "true" : "false"); r = answer(200, strdup(t), url); }
   else if (!strcmp(path, "/Users/AuthenticateWithQuickConnect")) { cJSON *o = auth("u1", "Mona"); r = json(o, url); cJSON_Delete(o); }
   else if (!strcmp(path, "/Users/AuthenticateByName")) { const char *pw = js(in, "Pw");

@@ -150,7 +150,7 @@ void  ted_reset(TEd *e);
 /* the system's own text field (iOS: a real UITextField over the app's; Android: an EditText) for every TEd, so typing
    is the phone's: its caret, magnifier, selection, copy and paste, corrections. kind: TED_TEXT, TED_EMAIL (TEd.lower),
    TED_PASS (secret), TED_SEARCH, TED_NAME. A platform without one: ted_field draws its own, as before */
-enum { TED_TEXT, TED_EMAIL, TED_PASS, TED_SEARCH, TED_NAME };
+enum { TED_TEXT, TED_EMAIL, TED_PASS, TED_SEARCH, TED_NAME, TED_NUM }; /* TED_NUM: digits (a Quick Connect code) */
 int   pplat_field_native(void);
 void  pplat_field_show(const void *owner, float x, float y, float w, float h, float fontPx, int bold, uint32_t col, const char *text, int kind, int maxCh); /* each frame it is focused, in pixels */
 int   pplat_field_take(char *out, int cap);  /* 1: its text changed (the whole text) */

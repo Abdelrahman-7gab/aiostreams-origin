@@ -153,6 +153,7 @@ static void aio_act(int a, int b) { (void)b; extern void login_switch_profile(vo
 #if SB_IPTV
   if (a == 1) { extern void login_iptv(void); login_iptv(); }
 #endif
+  if (a == 2) { extern void login_qc_approve(void); login_qc_approve(); }
 }
 /* Log out signs the whole account out: with main locked and another profile in use, main's code first (as on the TV) */
 static void logout_act(int a, int b) { (void)a; (void)b; if (profiles_count() > 1 && !profiles_is_main() && profiles_locked(PROF_MAIN)) { fprintf(stderr, "[profiles] Log out: main's code asked first\n"); extern void whos_lock_then(const char *, void (*)(void)); whos_lock_then(PROF_MAIN, logout_now); return; } logout_now(); }
@@ -554,8 +555,9 @@ static float rows_page(float y) {
 
 static float main_list(float y) {
       const cJSON *u = store_node("user"); int in = sb_signed_in(); (void)u;
-      if (in) { y += head(y, "AIOStreams"); grp(y, 1 + (SB_IPTV + 0)); /* (who is watching, first: the server's profiles, as at sign-in) */
+      if (in) { y += head(y, "AIOStreams"); grp(y, 2 + (SB_IPTV + 0)); /* (who is watching, first: the server's profiles, as at sign-in) */
         act_row(y, "wn_people", TINT_PURPLE, T("Switch profile"), AIO.user_name, aio_act, 0); y += RH;
+        rowSubOk = 1; act_row(y, "wn_people", TINT_BLUE, T("Quick Connect"), T("Sign in another device with its code"), aio_act, 2); y += RH;
 #if SB_IPTV
         { char host[160], ds[260]; int t = iptv_host(host, sizeof host), lv = 0, vod = 0, ser = 0; /* (the provider's kind and host, never its user, password or link; what is loaded) */
           if (t < 0) snprintf(ds, sizeof ds, "%s", T("Not set up yet"));

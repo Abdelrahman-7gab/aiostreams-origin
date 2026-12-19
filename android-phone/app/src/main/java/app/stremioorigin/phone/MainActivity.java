@@ -422,6 +422,7 @@ public class MainActivity extends SDLActivity {
                 else if (kind == 2) t = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
                 else if (kind == 4) t = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS | android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME;
                 else if (kind == 3) t = android.text.InputType.TYPE_CLASS_TEXT;
+                else if (kind == 5) t = android.text.InputType.TYPE_CLASS_NUMBER; /* (TED_NUM: a code's digits) */
                 else t = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
                 field.setInputType(t); if (kind == 2) field.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance()); else field.setTransformationMethod(null);
                 int ime = kind == 3 ? android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH : kind == 1 ? android.view.inputmethod.EditorInfo.IME_ACTION_NEXT : android.view.inputmethod.EditorInfo.IME_ACTION_DONE;

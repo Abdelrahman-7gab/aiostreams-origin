@@ -77,6 +77,7 @@ int aio_qc_enabled(const AioSession *s, int *enabled, AioErr *e);
 int aio_qc_initiate(const AioSession *s, AioQuickConnect *qc, AioErr *e); /* show qc->code */
 int aio_qc_poll(const AioSession *s, AioQuickConnect *qc, AioErr *e);     /* every 3 s until qc->authenticated */
 int aio_qc_finish(AioSession *s, const AioQuickConnect *qc, AioErr *e);  /* signs in as the user the approver chose */
+int aio_qc_authorize(const AioSession *s, const char *code, int *ok, AioErr *e); /* the approving side: signs the device showing code in as this account and profile; *ok 0 = unknown or expired */
 /* user = configuration UUID or alias (optionally "uuid/profile"), password = its password. */
 int aio_sign_in(AioSession *s, const char *user, const char *password, AioErr *e); /* AIO_ERR_PIN: ask the PIN */
 

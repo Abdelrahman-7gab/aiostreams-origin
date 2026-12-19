@@ -118,7 +118,7 @@ static void done(void *ud) {
       if (j->rc) { fprintf(stderr, "[login] the Quick Connect code expired (%d)\n", j->e.status);
         if (!L.qcRenewed && app_now() - L.qcAt > 60) { L.qcRenewed = 1; qc_start(); } else L.qcExpired = 1; break; } /* (renewed once by itself; after that, New code) */
       L.qc = j->qc;
-      if (L.qc.authenticated) { stop_typing(); busy("Signing in\xe2\x80\xa6"); start(J_QC_FINISH, NULL, NULL, &pend); L.qcNext = 0; }
+      if (L.qc.authenticated) { fprintf(stderr, "[login] Quick Connect: approved, signing in\n"); stop_typing(); busy("Signing in\xe2\x80\xa6"); start(J_QC_FINISH, NULL, NULL, &pend); L.qcNext = 0; }
       else L.qcNext = app_now() + 3;
       break;
     case J_QC_FINISH:

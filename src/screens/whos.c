@@ -445,7 +445,9 @@ static void strip_draw_(void) {
     hit_add(cx - c / 2, cy - c / 2, c, c + 40, hit_strip, NULL, i, 0); gfx_opacity_pop(); } }
 static int strip_origin(float *x, float *y) { *x = (float)S.sel * 100; *y = 100; return 1; }
 static Screen strip = { NULL, NULL, strip_key, strip_tick, strip_draw, NULL, NULL, NULL, strip_origin, NULL };
-void whos_strip_open(void) { if (1 || !profiles_on() || player_open()) return; /* (AIOStreams: hidden) */ S.n = 0; for (int i = 0; i < profiles_count() && S.n <= PROF_MAX; i++) if (strcmp(profiles_at(i)->id, profiles_active())) S.idx[S.n++] = i; /* (the one watching is in the clock already: only the others) */
+void whos_strip_open(void) { /* the top bar's face (OK, a click): AIOStreams' Switch profile, as Settings has it (the old quick strip is gone) */
+  if (!player_open() && aio_signed_in(&AIO) && (AIO.features & AIO_F_USERS)) { extern void login_switch_profile(void); login_switch_profile(); }
+  if (1 || !profiles_on() || player_open()) return; S.n = 0; for (int i = 0; i < profiles_count() && S.n <= PROF_MAX; i++) if (strcmp(profiles_at(i)->id, profiles_active())) S.idx[S.n++] = i; /* (the one watching is in the clock already: only the others) */
   S.open = 1; S.closing = 0; S.sel = 0; S.at = app_now(); for (int i = 0; i <= PROF_MAX + 1; i++) { tween_set(&S.fS[i], i == 0); S.g[i].s = 1; S.g[i].v = 0; } tween_set(&S.in, 0); tween_to(&S.in, 1, 0.22f, EASE_OUT); app_overlay = &strip; }
 
 /* ---- what a switch starts again: everything that keeps a person's state ---- */

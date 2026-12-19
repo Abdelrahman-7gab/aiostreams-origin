@@ -513,6 +513,19 @@ int aio_qc_finish(AioSession *s, const AioQuickConnect *qc, AioErr *e)
     return rc;
 }
 
+int aio_qc_authorize(const AioSession *s, const char *code, int *ok, AioErr *e)
+{
+    Q q;
+    cJSON *j;
+    *ok = 0;
+    q_path(&q, "/QuickConnect/Authorize");
+    q_add(&q, "code", code);
+    int rc = call_q(s, "POST", &q, NULL, &j, e);
+    if (rc == AIO_OK) *ok = cJSON_IsTrue(j);
+    cJSON_Delete(j);
+    return rc;
+}
+
 int aio_sign_in(AioSession *s, const char *user, const char *password, AioErr *e)
 {
     cJSON *b = cJSON_CreateObject(), *j;
