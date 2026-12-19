@@ -50,6 +50,10 @@ fi
 if [ -f "$OUT/lib/libcurl.so" ] && ! "$NBIN/llvm-nm" -D --defined-only "$OUT/lib/libcurl.so" | grep -q " curl_easy_init$"; then rm -f "$OUT/lib/libcurl.so"; fi
 if [ ! -f "$OUT/lib/libcurl.so" ]; then
   echo "== curl ($ABI)"
+  if [ ! -f "$W/mbedtls-prefix/lib/libmbedtls.a" ]; then   # (its work folder gone since: made again from the built libraries)
+    rm -rf "$W/mbedtls-prefix"; mkdir -p "$W/mbedtls-prefix/lib" "$W/mbedtls-prefix/include"
+    cp "$OUT"/lib/libmbed{crypto,x509,tls}.a "$W/mbedtls-prefix/lib/"; cp -R "$OUT/include/mbedtls" "$OUT/include/psa" "$W/mbedtls-prefix/include/"
+  fi
   rm -rf "$W/curl"; mkdir -p "$W/curl"; tar -xJf "$PRIV/src/curl-8.11.1.tar.xz" -C "$W/curl" --strip-components 1
   (cd "$W/curl" && ./configure --host=$TRIPLE CC="$CC" AR="$AR" RANLIB="$RANLIB" CFLAGS="-O2 -fPIC $FL" CPPFLAGS="-I$W/mbedtls-prefix/include" LDFLAGS="-L$W/mbedtls-prefix/lib" \
      --disable-shared --enable-static --disable-symbol-hiding --with-pic --with-mbedtls="$W/mbedtls-prefix" --with-zlib --enable-websockets --disable-threaded-resolver \
